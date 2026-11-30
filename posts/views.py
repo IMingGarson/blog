@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import viewsets, permissions
 from posts.models import Post
-from users.models import User, SubscriptionPayment, SubscriptionPeriod
+from users.models import User, SubscriptionPayment, SubscriptionPeriod, TransferReceipt
 from .serializers import PostSerializer
 from rest_framework import status
 from django.db.models import Prefetch, Q
@@ -19,6 +19,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from types import SimpleNamespace
 from django.core.mail import send_mail
+from django.conf import settings
 
 POST_CACHE_TTL = 60 * 60 * 72
 SUB_PERIOD_MAP = {
@@ -166,10 +167,15 @@ class InternalUserListView(AdminRequiredMixin, ListView):
             queryset=SubscriptionPayment.objects.order_by("-created_at"),
             to_attr="latest_payments",
         )
+        receipts_prefetch = Prefetch(
+            "transfer_receipts",
+            queryset=TransferReceipt.objects.order_by("-created_at"),
+            to_attr="receipts",
+        )
 
         queryset = (
             User.objects.filter(is_superuser=False)
-            .prefetch_related(latest_payments)
+            .prefetch_related(latest_payments, receipts_prefetch)
             .order_by("-date_joined")
         )
 
@@ -189,6 +195,20 @@ class InternalUserListView(AdminRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["current_filter"] = self.request.GET.get("filter", "")
+
+        now = timezone.now()
+        page_users = context.get("users") or context.get("object_list") or []
+        for u in page_users:
+            if u.subscription_end_date:
+                diff = u.subscription_end_date - now
+                if diff.total_seconds() > 0:
+                    total_seconds = int(diff.total_seconds())
+                    u.remaining_days = (total_seconds + 86399) // 86400
+                else:
+                    u.remaining_days = -int(abs(diff.total_seconds()) // 86400)
+            else:
+                u.remaining_days = None
+
         return context
 
 
@@ -245,7 +265,7 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
                 f"・訂閱有效期限至：{end_date_str}\n\n"
                 f"{community_section}"
                 f"立即前往閱讀：https://timmycapital.com.tw\n\n"
-                f"若有任何問題，歡迎隨時回信與我們聯繫。\n"
+                f"若有任何問題，歡迎隨時回信與我們聯繫。\n\n"
                 f"非常感謝您的支持\nTimmy 部落格管理團隊 敬上\n"
             )
 
@@ -439,3 +459,110 @@ class ExternalPostDetailView(EditorJSContentMixin, DetailView):
 
         context["has_access"] = has_access
         return context
+
+
+class InternalSendPaymentReminderAPIView(AdminRequiredMixin, APIView):
+    permission_classes = [InternalAPICRUDPermission]
+
+    def post(self, request):
+        user_id = request.data.get("user_id", None)
+        if not user_id:
+            return Response(
+                {"error": "錯誤的User ID。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        target_user = get_object_or_404(User, id=user_id, is_superuser=False)
+
+        if not target_user.email:
+            return Response(
+                {"error": "此會員尚未設定 Email，無法寄送通知。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        latest_payment = (
+            SubscriptionPayment.objects.filter(user=target_user)
+            .order_by("-created_at")
+            .first()
+        )
+
+        is_community = bool(
+            target_user.community_code
+            or (latest_payment and latest_payment.is_community)
+        )
+        period = (
+            latest_payment.subscription_period
+            if latest_payment and latest_payment.subscription_period
+            else SubscriptionPeriod.MONTHLY
+        )
+
+        price_map = {
+            (True, SubscriptionPeriod.MONTHLY): 1199,
+            (True, SubscriptionPeriod.YEARLY): 13999,
+            (False, SubscriptionPeriod.MONTHLY): 299,
+            (False, SubscriptionPeriod.YEARLY): 3299,
+        }
+        amount = (
+            int(latest_payment.amount)
+            if latest_payment and latest_payment.amount
+            else price_map[(is_community, period)]
+        )
+
+        plan_name = "社群訂閱" if is_community else "文章訂閱"
+        period_label = "一年" if period == SubscriptionPeriod.YEARLY else "一個月"
+
+        fullname = (
+            (latest_payment.customer_fullname if latest_payment else "")
+            or getattr(target_user, "customer_fullname", "")
+            or target_user.username
+        )
+
+        end_date_line = (
+            f"・目前訂閱到期日：{target_user.subscription_end_date:%Y-%m-%d}"
+            if target_user.subscription_end_date
+            else ""
+        )
+
+        community_line = (
+            f"・專屬社群驗證碼：{target_user.community_code}"
+            if is_community and target_user.community_code
+            else ""
+        )
+
+        subject = f"【Timmy 部落格】{plan_name}繳費提醒通知"
+        message = (
+            f"{fullname} 您好：\n\n"
+            f"提醒您進行 Timmy 部落格 {plan_name}（{period_label}）轉帳繳費，款項確認後將為您續約權限。\n\n"
+            f"【訂閱與匯款資訊】\n"
+            f"・訂閱方案：{plan_name}（{period_label}）\n"
+            f"・應轉帳金額：NT$ {amount:,}\n"
+            f"{end_date_line}\n"
+            f"{community_line}\n\n"
+            f"・匯款銀行：中國信託商業銀行 (822)\n"
+            f"・銀行帳號：370541000875\n\n"
+            f"若您需繼續續約，請至帳號頁面填寫資訊後轉帳。\n"
+            f"https://timmycapital.com.tw/profile\n\n"
+            f"若有任何問題，請私訊 IG 粉專詢問。\n"
+            f"Timmy 部落格管理團隊 敬上"
+        )
+
+        try:
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[target_user.email],
+                fail_silently=False,
+            )
+        except Exception as exc:
+            return Response(
+                {"error": f"寄信失敗：{str(exc)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {
+                "message": f"已寄出通知繳費 Email 至 {target_user.email}。",
+                "sent_at": timezone.now().isoformat(),
+            },
+            status=status.HTTP_200_OK,
+        )

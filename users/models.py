@@ -2,6 +2,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 from datetime import timedelta
+from django.conf import settings
 
 
 class User(AbstractUser):
@@ -36,6 +37,25 @@ class User(AbstractUser):
         if self.subscription_end_date and self.subscription_end_date < timezone.now():
             return False
         return True
+
+
+class TransferReceipt(models.Model):
+    """使用者轉帳截圖紀錄"""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="transfer_receipts",
+    )
+    image_url = models.URLField(max_length=1024)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "transfer_receipts"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.email} - {self.created_at:%Y-%m-%d %H:%M}"
 
 
 class VerificationCode(models.Model):

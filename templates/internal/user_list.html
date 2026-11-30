@@ -2,58 +2,497 @@
 
 {% block content %}
 <style>
-  .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
-  .header-title h2 { font-size: 28px; font-weight: 800; color: var(--text-main); letter-spacing: -0.5px; margin-bottom: 4px; }
-  .header-title p { font-size: 14px; color: var(--text-muted); }
+  .dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .header-title h2 {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .header-title p {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
 
-  .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
-  .filter-btn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--text-muted); background-color: transparent; border: 1px solid var(--border-color); transition: all 0.2s ease; }
-  .filter-btn:hover { color: var(--text-main); border-color: var(--text-main); }
-  .filter-btn.active { background-color: var(--text-main); color: white; border-color: var(--text-main); }
+  .toast-banner {
+    display: none;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .toast-banner.is-visible {
+    display: flex;
+  }
+  .toast-banner.is-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .toast-banner.is-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+  }
+  .toast-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+  }
 
-  .table-responsive { overflow-x: auto; }
-  .admin-table { width: 100%; border-collapse: collapse; min-width: 1040px; text-align: left; }
-  .admin-table th { padding: 0 8px 12px 8px; border-bottom: 1px solid var(--text-main); font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
-  .admin-table td { padding: 16px 8px; border-bottom: 1px solid var(--border-color); font-size: 14px; vertical-align: middle; }
-  .admin-table tr { transition: background-color 0.2s ease; }
-  .admin-table tr:hover { background-color: var(--hover-bg); }
+  .filter-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--text-muted);
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .filter-btn:hover {
+    color: var(--text-main);
+    border-color: var(--text-main);
+  }
+  .filter-btn.active {
+    background-color: var(--text-main);
+    color: white;
+    border-color: var(--text-main);
+  }
 
-  .row-suspended { background-color: #fafafa; }
-  .row-suspended .user-email { text-decoration: line-through; color: var(--text-muted); }
+  /* 右側搜尋框 */
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 260px;
+    max-width: 340px;
+    flex: 1 1 260px;
+  }
+  .search-input {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 34px 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .search-input:focus {
+    border-color: var(--text-main);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.06);
+  }
+  .search-clear-btn {
+    position: absolute;
+    right: 8px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background-color: #e5e7eb;
+    color: #4b5563;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .search-clear-btn:hover {
+    background-color: #d1d5db;
+    color: #111827;
+  }
 
-  .badge { display: inline-flex; align-items: center; justify-content: center; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1020px;
+    text-align: left;
+  }
+  .admin-table th {
+    padding: 0 10px 12px 10px;
+    border-bottom: 1px solid var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .admin-table td {
+    padding: 14px 10px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 13px;
+    vertical-align: middle;
+  }
+  .admin-table tbody tr.user-row {
+    transition: background-color 0.2s ease;
+  }
+  .admin-table tbody tr.user-row:hover {
+    background-color: var(--hover-bg);
+  }
+
+  /* 排序表頭按鈕 */
+  .sort-th-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 4px;
+    margin-left: -4px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .sort-th-btn:hover {
+    color: var(--text-main);
+    background-color: #f3f4f6;
+  }
+  .sort-th-btn.is-sorted {
+    color: var(--text-main);
+    font-weight: 700;
+  }
+  .sort-icon {
+    font-size: 11px;
+    opacity: 0.75;
+  }
+
+  /* Row Highlight 狀態 */
+  .row-suspended {
+    background-color: #fafafa;
+  }
+  .row-suspended .user-email {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+  .row-expiring-danger {
+    background-color: #fef2f2;
+  }
+  .admin-table tbody tr.user-row.row-expiring-danger:hover {
+    background-color: #fee2e2;
+  }
+  .row-expiring-warning {
+    background-color: #fefce8;
+  }
+  .admin-table tbody tr.user-row.row-expiring-warning:hover {
+    background-color: #fef9c3;
+  }
+
+  /* Expandable S3 截圖列 */
+  .receipt-expand-row {
+    display: none;
+    background-color: #f8fafc;
+  }
+  .receipt-expand-row.is-open {
+    display: table-row;
+  }
+  .receipt-expand-cell {
+    padding: 14px 16px !important;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .receipt-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .receipt-panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .receipt-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .receipt-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    max-width: 100%;
+  }
+  .receipt-thumb {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    flex-shrink: 0;
+    background-color: #f9fafb;
+  }
+  .receipt-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .receipt-time {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .receipt-url-link {
+    font-size: 12px;
+    font-weight: 600;
+    color: #2563eb;
+    text-decoration: underline;
+    word-break: break-all;
+  }
+  .receipt-url-link:hover {
+    color: #1d4ed8;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
   .badge-red { background-color: #fee2e2; color: #dc2626; }
   .badge-green { background-color: #dcfce7; color: #16a34a; }
   .badge-amber { background-color: #fef3c7; color: #d97706; }
   .badge-gray { background-color: #f3f4f6; color: #6b7280; font-weight: 500; }
 
-  .user-info { display: flex; flex-direction: column; gap: 4px; }
-  .user-email { font-weight: 600; color: var(--text-main); font-size: 15px; }
-  .user-fullname { font-size: 13px; font-weight: 500; color: var(--text-main); }
-  .user-phone { font-size: 13px; color: var(--text-muted); }
+  .user-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 180px;
+  }
+  .user-email {
+    font-weight: 600;
+    color: var(--text-main);
+    font-size: 14px;
+    word-break: break-word;
+  }
+  .user-fullname {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-main);
+  }
+  .user-phone {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
 
-  .payment-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-  .payment-highlight { font-weight: 600; color: var(--text-main); }
-  .payment-sub { color: var(--text-muted); }
+  .payment-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 13px;
+    min-width: 220px;
+  }
+  .payment-highlight {
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+  .payment-sub {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
 
-  .sub-date-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  /* 社群驗證碼 Highlight */
+  .community-code-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background-color: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .community-code-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 800;
+    color: #78350f;
+    letter-spacing: 0.5px;
+  }
+
+  .sub-date-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
   .countdown-active { color: #16a34a; font-weight: 600; font-size: 12px; }
+  .countdown-expiring { color: #d97706; font-weight: 700; font-size: 12px; }
   .countdown-expired { color: #dc2626; font-weight: 600; font-size: 12px; }
 
-  .action-group { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-  .btn-action { display: inline-block; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none; border: none; cursor: pointer; transition: background-color 0.2s ease; }
+  .action-group {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .btn-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-action:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-slate { background-color: #e2e8f0; color: #1e293b; }
+  .btn-slate:hover:not(:disabled) { background-color: #cbd5e1; }
+  .btn-blue { background-color: #2563eb; color: white; }
+  .btn-blue:hover:not(:disabled) { background-color: #1d4ed8; }
   .btn-green { background-color: #16a34a; color: white; }
-  .btn-green:hover { background-color: #15803d; }
+  .btn-green:hover:not(:disabled) { background-color: #15803d; }
   .btn-red { background-color: #dc2626; color: white; }
-  .btn-red:hover { background-color: #b91c1c; }
+  .btn-red:hover:not(:disabled) { background-color: #b91c1c; }
   .btn-amber { background-color: #d97706; color: white; }
-  .btn-amber:hover { background-color: #b45309; }
+  .btn-amber:hover:not(:disabled) { background-color: #b45309; }
 
-  .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border-color); font-size: 14px; font-weight: 500; }
-  .page-link { color: var(--text-muted); text-decoration: none; transition: color 0.2s ease; }
+  .pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .page-link {
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.2s ease;
+    white-space: nowrap;
+  }
   .page-link:hover { color: var(--text-main); }
-  .page-disabled { color: #d1d5db; }
+  .page-disabled { color: #d1d5db; white-space: nowrap; }
   .page-info { color: var(--text-muted); }
+
+  /* iPad 2 (768px ~ 1024px) */
+  @media (max-width: 1024px) {
+    .admin-table {
+      min-width: 960px;
+    }
+    .admin-table th,
+    .admin-table td {
+      padding: 12px 8px;
+    }
+  }
+
+  /* iPhone 16 up (~393px ~ 767px) */
+  @media (max-width: 767px) {
+    .header-title h2 {
+      font-size: 22px;
+    }
+    .filter-toolbar {
+      align-items: stretch;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .filter-bar {
+      gap: 6px;
+    }
+    .filter-btn {
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+    .search-box {
+      max-width: 100%;
+      flex-basis: 100%;
+    }
+    .admin-table {
+      min-width: 880px;
+    }
+    .admin-table th {
+      font-size: 11px;
+      padding: 0 8px 10px 8px;
+    }
+    .admin-table td {
+      padding: 12px 8px;
+      font-size: 12px;
+    }
+    .user-email {
+      font-size: 13px;
+    }
+    .user-fullname {
+      font-size: 12px;
+    }
+    .btn-action {
+      padding: 5px 9px;
+      font-size: 11px;
+    }
+  }
 </style>
 
 {% now "U" as now_ts %}
@@ -65,34 +504,65 @@
   </div>
 </div>
 
-<div class="filter-bar">
-  <a href="?" class="filter-btn {% if not current_filter %}active{% endif %}">全部會員</a>
-  <a href="?filter=article" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">文章訂閱者</a>
-  <a href="?filter=community" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">社群訂閱者</a>
+<div id="action-toast" class="toast-banner" role="alert">
+  <span id="action-toast-text"></span>
+  <button type="button" id="action-toast-close" class="toast-close" title="關閉">×</button>
+</div>
+
+<div class="filter-toolbar">
+  <div class="filter-bar">
+    <a href="?" class="filter-btn {% if not current_filter %}active{% endif %}">全部會員</a>
+    <a href="?filter=article" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">文章訂閱者</a>
+    <a href="?filter=community" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">社群訂閱者</a>
+  </div>
+
+  <div class="search-box">
+    <input
+      type="text"
+      id="user-search-input"
+      class="search-input"
+      placeholder="搜尋 Email、手機號碼或全名..."
+      autocomplete="off"
+    />
+    <button type="button" id="user-search-clear" class="search-clear-btn" title="清除搜尋">×</button>
+  </div>
 </div>
 
 <div class="table-responsive">
-  <table class="admin-table">
+  <table class="admin-table" id="user-admin-table">
     <thead>
       <tr>
-        <th style="width: 22%">帳號</th>
-        <th style="width: 11%">訂閱狀態</th>
-        <th style="width: 27%">最新轉帳與發票資訊</th>
-        <th style="width: 10%">註冊日期</th>
-        <th style="width: 10%">訂閱型態</th>
-        <th style="width: 12%">訂閱到期日</th>
-        <th style="width: 8%; text-align: right">操作</th>
+        <th>帳號</th>
+        <th>訂閱狀態</th>
+        <th>最新轉帳與發票資訊</th>
+        <th>註冊日期</th>
+        <th>訂閱型態</th>
+        <th>
+          <button type="button" id="sort-remaining-btn" class="sort-th-btn" title="點擊切換剩餘天數排序">
+            <span>訂閱到期日</span>
+            <span id="sort-remaining-icon" class="sort-icon">⇅</span>
+          </button>
+        </th>
+        <th style="text-align: right">操作</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody id="user-table-body">
       {% for user in users %}
       {% with latest_payment=user.latest_payments.0 %}
-      <tr class="{% if not user.is_active %}row-suspended{% endif %}">
+      {% firstof latest_payment.customer_fullname user.customer_fullname "" as resolved_fullname %}
+      <tr
+        class="user-row {% if not user.is_active %}row-suspended{% elif user.subscription_end_date and user.remaining_days is not None %}{% if user.remaining_days <= 3 %}row-expiring-danger{% elif user.remaining_days <= 7 %}row-expiring-warning{% endif %}{% endif %}"
+        data-user-id="{{ user.id }}"
+        data-email="{{ user.email|lower }}"
+        data-phone="{{ user.phone_number|default:''|lower }}"
+        data-fullname="{{ resolved_fullname|lower }}"
+        data-remaining-days="{% if user.subscription_end_date and user.remaining_days is not None %}{{ user.remaining_days }}{% endif %}"
+      >
         <td>
           <div class="user-info">
             <span class="user-email">{{ user.email }}</span>
             <span class="user-fullname">
-              全名：{% if latest_payment and latest_payment.customer_fullname %}{{ latest_payment.customer_fullname }}{% elif user.customer_fullname %}{{ user.customer_fullname }}{% else %}<span style="color: var(--text-muted);">【未填寫】</span>{% endif %}
+              全名：{% if resolved_fullname %}{{ resolved_fullname }}{% else %}<span style="color: var(--text-muted);">【未填寫】</span>{% endif %}
             </span>
             <span class="user-phone">{{ user.phone_number|default:"未提供門號" }}</span>
           </div>
@@ -120,19 +590,30 @@
                 <div class="payment-sub">三聯式發票 | 抬頭：{{ latest_payment.invoice_company_name }} | 統編：{{ latest_payment.invoice_tax_id }}</div>
               {% endif %}
               {% if user.community_code %}
-                <div class="payment-sub">社群驗證碼：{{ user.community_code }}</div>
+                <div class="community-code-box">
+                  <span>社群驗證碼</span>
+                  <span class="community-code-value">{{ user.community_code }}</span>
+                </div>
               {% endif %}
             </div>
           {% else %}
-            <span style="color: var(--text-muted); font-size: 13px;">無轉帳紀錄</span>
+            <div class="payment-info">
+              <span style="color: var(--text-muted); font-size: 13px;">無轉帳紀錄</span>
+              {% if user.community_code %}
+                <div class="community-code-box">
+                  <span>社群驗證碼</span>
+                  <span class="community-code-value">{{ user.community_code }}</span>
+                </div>
+              {% endif %}
+            </div>
           {% endif %}
         </td>
 
-        <td style="color: var(--text-muted); font-size: 13px;">
+        <td style="color: var(--text-muted); font-size: 13px; white-space: nowrap;">
           {{ user.date_joined|date:"Y/m/d" }}
         </td>
 
-        <td style="color: var(--text-main); font-size: 13px;">
+        <td style="color: var(--text-main); font-size: 13px; white-space: nowrap;">
           {% if latest_payment and latest_payment.subscription_period %}
             {{ latest_payment.get_subscription_period_display }}
           {% else %}
@@ -141,13 +622,17 @@
         </td>
 
         <td>
-          {% if user.subscription_end_date %}
+          {% if user.subscription_end_date and user.remaining_days is not None %}
             <div class="sub-date-info">
               <span style="color: var(--text-main);">{{ user.subscription_end_date|date:"Y/m/d" }}</span>
-              {% if user.subscription_end_date|date:"U" > now_ts %}
-                <span class="countdown-active">剩餘 {{ user.subscription_end_date|timeuntil }}</span>
+              {% if user.remaining_days > 7 %}
+                <span class="countdown-active">剩餘 {{ user.remaining_days }} 天</span>
+              {% elif user.remaining_days > 0 %}
+                <span class="countdown-expiring">剩餘 {{ user.remaining_days }} 天</span>
+              {% elif user.remaining_days == 0 %}
+                <span class="countdown-expiring">剩餘 0 天（今日到期）</span>
               {% else %}
-                <span class="countdown-expired">已到期 {{ user.subscription_end_date|timesince }}</span>
+                <span class="countdown-expired">已到期 {{ user.remaining_days|stringformat:"d"|slice:"1:" }} 天</span>
               {% endif %}
             </div>
           {% else %}
@@ -157,6 +642,16 @@
 
         <td>
           <div class="action-group">
+            <button
+              type="button"
+              onclick="toggleReceiptRow({{ user.id }}, this)"
+              class="btn-action btn-slate"
+            >
+              截圖 ({{ user.receipts|length }}) ▾
+            </button>
+            {% if user.is_active %}
+              <button onclick="sendPaymentReminder({{ user.id }}, '{{ user.email|escapejs }}', this)" class="btn-action btn-blue">通知繳費</button>
+            {% endif %}
             {% if not user.is_active %}
               <button onclick="handleUserAction({{ user.id }}, 'restore', '確定要復原此帳號嗎？')" class="btn-action btn-amber">復原</button>
             {% else %}
@@ -168,14 +663,47 @@
           </div>
         </td>
       </tr>
+
+      <!-- Expandable S3 轉帳截圖列 -->
+      <tr id="receipt-row-{{ user.id }}" class="receipt-expand-row" data-parent-user-id="{{ user.id }}">
+        <td colspan="7" class="receipt-expand-cell">
+          <div class="receipt-panel">
+            <div class="receipt-panel-title">S3 轉帳截圖紀錄（{{ user.email }}）</div>
+            {% if user.receipts %}
+              <div class="receipt-list">
+                {% for receipt in user.receipts %}
+                  <div class="receipt-card">
+                    <a href="{{ receipt.image_url }}" target="_blank" rel="noopener noreferrer">
+                      <img src="{{ receipt.image_url }}" alt="轉帳截圖" class="receipt-thumb" />
+                    </a>
+                    <div class="receipt-meta">
+                      <span class="receipt-time">上傳時間：{{ receipt.created_at|date:"Y/m/d H:i" }}</span>
+                      <a href="{{ receipt.image_url }}" target="_blank" rel="noopener noreferrer" class="receipt-url-link">
+                        {{ receipt.image_url }}
+                      </a>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <span style="color: var(--text-muted); font-size: 12px;">此會員尚未上傳轉帳截圖。</span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
       {% endwith %}
       {% empty %}
-      <tr>
+      <tr id="server-empty-row">
         <td colspan="7" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
           目前沒有符合條件的會員。
         </td>
       </tr>
       {% endfor %}
+      <tr id="search-empty-row" style="display: none;">
+        <td colspan="7" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
+          找不到符合搜尋關鍵字的會員。
+        </td>
+      </tr>
     </tbody>
   </table>
 </div>
@@ -212,6 +740,62 @@
     return cookieValue;
   }
 
+  function showActionToast(message, isSuccess = true) {
+    const banner = document.getElementById("action-toast");
+    const textEl = document.getElementById("action-toast-text");
+    if (!banner || !textEl) return;
+
+    textEl.textContent = message;
+    banner.classList.remove("is-success", "is-error");
+    banner.classList.add("is-visible", isSuccess ? "is-success" : "is-error");
+  }
+
+  function toggleReceiptRow(userId, btnEl) {
+    const expandRow = document.getElementById(`receipt-row-${userId}`);
+    if (!expandRow) return;
+    const willOpen = !expandRow.classList.contains("is-open");
+    expandRow.classList.toggle("is-open", willOpen);
+    if (btnEl) {
+      btnEl.textContent = btnEl.textContent.replace(willOpen ? "▾" : "▴", willOpen ? "▴" : "▾");
+    }
+  }
+
+  async function sendPaymentReminder(userId, email, btnEl) {
+    if (!confirm(`確定要寄送通知繳費 Email 給 ${email} 嗎？`)) return;
+
+    const originalText = btnEl ? btnEl.textContent : "通知繳費";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "寄送中...";
+    }
+
+    try {
+      const response = await fetch("/api/internal/send_reminder_email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({ user_id: userId })
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok) {
+        showActionToast(data.message || `已寄送通知繳費 Email 至 ${email}。`, true);
+      } else {
+        showActionToast(data.error || data.message || "寄送通知繳費 Email 失敗。", false);
+      }
+    } catch (error) {
+      showActionToast("網路連線發生錯誤，無法寄送通知繳費 Email。", false);
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
+    }
+  }
+
   async function handleUserAction(userId, action, confirmMessage) {
     if (!confirm(confirmMessage)) return;
     try {
@@ -245,5 +829,100 @@
       alert("網路連線發生錯誤。");
     }
   }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const toastCloseBtn = document.getElementById("action-toast-close");
+    const toastBanner = document.getElementById("action-toast");
+    if (toastCloseBtn && toastBanner) {
+      toastCloseBtn.addEventListener("click", () => {
+        toastBanner.classList.remove("is-visible");
+      });
+    }
+
+    const tbody = document.getElementById("user-table-body");
+    const searchInput = document.getElementById("user-search-input");
+    const searchClearBtn = document.getElementById("user-search-clear");
+    const searchEmptyRow = document.getElementById("search-empty-row");
+    const sortBtn = document.getElementById("sort-remaining-btn");
+    const sortIcon = document.getElementById("sort-remaining-icon");
+
+    function getExpandRowForUser(userId) {
+      return tbody.querySelector(`tr.receipt-expand-row[data-parent-user-id="${userId}"]`);
+    }
+
+    // 1. 前端即時搜尋 (Email / 手機號碼 / 全名)
+    function applySearchFilter() {
+      const keyword = (searchInput.value || "").trim().toLowerCase();
+      searchClearBtn.style.display = keyword ? "inline-flex" : "none";
+
+      const rows = Array.from(tbody.querySelectorAll("tr.user-row"));
+      if (rows.length === 0) return;
+
+      let visibleCount = 0;
+      rows.forEach((row) => {
+        const email = row.dataset.email || "";
+        const phone = row.dataset.phone || "";
+        const fullname = row.dataset.fullname || "";
+        const matched = !keyword || email.includes(keyword) || phone.includes(keyword) || fullname.includes(keyword);
+
+        row.style.display = matched ? "" : "none";
+        const expandRow = getExpandRowForUser(row.dataset.userId);
+        if (expandRow && !matched) {
+          expandRow.classList.remove("is-open");
+        }
+        if (matched) visibleCount++;
+      });
+
+      if (searchEmptyRow) {
+        searchEmptyRow.style.display = visibleCount === 0 ? "" : "none";
+      }
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", applySearchFilter);
+    }
+    if (searchClearBtn) {
+      searchClearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        applySearchFilter();
+        searchInput.focus();
+      });
+    }
+
+    // 2. 點擊「訂閱到期日」切換剩餘天數排序（升冪：少到多 <-> 降冪：多到少）
+    let sortDirection = null;
+
+    if (sortBtn) {
+      sortBtn.addEventListener("click", () => {
+        sortDirection = sortDirection === "asc" ? "desc" : "asc";
+        sortBtn.classList.add("is-sorted");
+        sortIcon.textContent = sortDirection === "asc" ? "↑" : "↓";
+
+        const rows = Array.from(tbody.querySelectorAll("tr.user-row"));
+        rows.sort((a, b) => {
+          const rawA = a.dataset.remainingDays;
+          const rawB = b.dataset.remainingDays;
+          const hasA = rawA !== undefined && rawA !== "";
+          const hasB = rawB !== undefined && rawB !== "";
+
+          if (!hasA && !hasB) return 0;
+          if (!hasA) return 1;
+          if (!hasB) return -1;
+
+          const numA = Number(rawA);
+          const numB = Number(rawB);
+          return sortDirection === "asc" ? numA - numB : numB - numA;
+        });
+
+        rows.forEach((row) => {
+          const expandRow = getExpandRowForUser(row.dataset.userId);
+          tbody.insertBefore(row, searchEmptyRow);
+          if (expandRow) {
+            tbody.insertBefore(expandRow, searchEmptyRow);
+          }
+        });
+      });
+    }
+  });
 </script>
 {% endblock %}

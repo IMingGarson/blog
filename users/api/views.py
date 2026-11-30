@@ -6,17 +6,22 @@ from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
 from django.utils.crypto import get_random_string
 from django.utils import timezone
-
-from users.models import User, VerificationCode, SubscriptionPayment
+from rest_framework.parsers import MultiPartParser, FormParser
+from users.models import User, VerificationCode, SubscriptionPayment, TransferReceipt
 from .serializers import (
     UserRegistrationSerializer,
     OTPVerificationSerializer,
     UserInvoiceProfileSerializer,
     SubscriptionPaymentSerializer,
 )
-from users.services import send_sns_otp_sms, send_otp_email
+from users.services import (
+    send_sns_otp_sms,
+    send_otp_email,
+    upload_transfer_receipt_to_s3,
+)
 from django.shortcuts import redirect
 from rest_framework.permissions import IsAuthenticated
+import os
 
 
 # ==========================================
@@ -25,13 +30,19 @@ from rest_framework.permissions import IsAuthenticated
 class RegisterThrottle(AnonRateThrottle):
     """註冊頻率限制：防護惡意註冊攻擊"""
 
-    # 給一個符合原生語法的預設值，避免 DRF 啟動時檢查噴錯
     rate = "1/m"
 
     def parse_rate(self, rate):
-        # 直接回傳： (允許次數, 週期秒數)
-        # 10 分鐘 = 600 秒
         return (1, 600)
+
+
+class ReceiptUploadThrottle(AnonRateThrottle):
+    """轉帳截圖上傳頻率限制：每小時最多 1 張"""
+
+    rate = "1/h"
+
+    def parse_rate(self, rate):
+        return (1, 3600)
 
 
 class OTPRequestThrottle(AnonRateThrottle):
@@ -40,7 +51,6 @@ class OTPRequestThrottle(AnonRateThrottle):
     rate = "1/m"
 
     def parse_rate(self, rate):
-        # 10 分鐘內只能 2 次
         return (2, 600)
 
 
@@ -298,3 +308,72 @@ class SubscriptionPaymentAPIView(APIView):
                 status=status.HTTP_201_CREATED,
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class UploadTransferReceiptAPIView(APIView):
+    """使用者上傳轉帳截圖（僅限 jpg / png，每小時 1 張）"""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ReceiptUploadThrottle]
+    parser_classes = [MultiPartParser, FormParser]
+
+    ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+    ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png"}
+    MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+
+    @transaction.atomic
+    def post(self, request):
+        uploaded_file = request.FILES.get("file") or request.FILES.get("image")
+        if not uploaded_file:
+            return Response(
+                {"error": "請選擇要上傳的轉帳截圖（jpg 或 png）。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if uploaded_file.size > self.MAX_FILE_SIZE:
+            return Response(
+                {"error": "圖片大小不得超過 5MB。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            ext = os.path.splitext(uploaded_file.name or "")[1].lower()
+            content_type = (uploaded_file.content_type or "").lower()
+
+            if (
+                ext not in self.ALLOWED_EXTENSIONS
+                or content_type not in self.ALLOWED_CONTENT_TYPES
+            ):
+                return Response(
+                    {"error": "僅支援 JPG 或 PNG 格式的圖片。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            normalized_ext = "png" if ext == ".png" else "jpg"
+
+            image_url = upload_transfer_receipt_to_s3(
+                file_obj=uploaded_file,
+                user_id=request.user.id,
+                ext=normalized_ext,
+            )
+
+            receipt = TransferReceipt.objects.create(
+                user=request.user,
+                image_url=image_url,
+            )
+
+            return Response(
+                {
+                    "message": "轉帳資訊上傳成功。",
+                    "id": receipt.id,
+                    "image_url": receipt.image_url,
+                    "created_at": receipt.created_at,
+                },
+                status=status.HTTP_201_CREATED,
+            )
+
+        except Exception as exc:
+            return Response(
+                {"error": f"上傳至 S3 失敗：{str(exc)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

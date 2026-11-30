@@ -1,6 +1,7 @@
 from django.views.generic import TemplateView
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect
+from .models import SubscriptionPayment
 
 
 class ExternalLoginRequiredMixin(LoginRequiredMixin):
@@ -39,3 +40,26 @@ class UserProfileView(ExternalLoginRequiredMixin, TemplateView):
     """
 
     template_name = "external/profile.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        pending_payment = (
+            SubscriptionPayment.objects.filter(
+                user=self.request.user,
+                status=SubscriptionPayment.Status.PENDING,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+        context["has_pending_payment"] = pending_payment is not None
+        context["pending_payment"] = pending_payment
+        if pending_payment is not None:
+            context["pending_message"] = (
+                "訂閱申請審核中，請持您的專屬號碼私訊 IG 粉專，並等候管理員確認款項與開立發票。"
+                if self.request.user.community_code or pending_payment.is_community
+                else "訂閱申請審核中，請等候管理員確認款項與開立發票，完成後將為您開通權限。"
+            )
+
+        return context

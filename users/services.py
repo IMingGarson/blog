@@ -1,11 +1,46 @@
 import logging
 import boto3
+import uuid
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.mail import send_mail
 from django.utils.crypto import get_random_string
 
 logger = logging.getLogger(__name__)
+
+
+def upload_transfer_receipt_to_s3(file_obj, user_id: int, ext: str) -> str:
+    """
+    將轉帳截圖上傳至 AWS S3 並回傳公開圖片 URL。
+    ext 預期為 'jpg' 或 'png'。
+    """
+    content_type_map = {
+        "jpg": "image/jpeg",
+        "png": "image/png",
+    }
+    clean_ext = ext.lower().lstrip(".")
+    content_type = content_type_map.get(clean_ext, "application/octet-stream")
+
+    object_key = f"transfer_receipts/user_{user_id}/{uuid.uuid4().hex}.{clean_ext}"
+
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=getattr(settings, "AWS_S3_REGION_NAME", "ap-east-2"),
+    )
+
+    if hasattr(file_obj, "seek"):
+        file_obj.seek(0)
+
+    s3_client.upload_fileobj(
+        Fileobj=file_obj,
+        Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+        Key=object_key,
+        ExtraArgs={"ContentType": content_type},
+    )
+    # https://timmy-blog-bucket-taipei.s3.ap-east-2.amazonaws.com/transfer_receipts/user_1/29579d7f3f3e43fd8abd35bf736a6327.jpg
+    return f"https://{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com/{object_key}"
 
 
 def generate_community_promo_code() -> str:

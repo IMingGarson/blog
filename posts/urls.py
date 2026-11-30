@@ -5,6 +5,7 @@ from .views import (
     ExternalPostListView,
     ExternalPostDetailView,
     AdminUserActionAPIView,
+    InternalSendPaymentReminderAPIView,
 )
 
 app_name = "posts"
@@ -31,6 +32,11 @@ urlpatterns = [
         "api/internal/users/<int:pk>/<str:action>",
         AdminUserActionAPIView.as_view(),
         name="user_action",
+    ),
+    path(
+        "api/internal/send_reminder_email",
+        InternalSendPaymentReminderAPIView.as_view(),
+        name="send-reminder-email",
     ),
     path("api/internal/", include(router.urls)),
 ]

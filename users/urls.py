@@ -8,6 +8,7 @@ from users.api.views import (
     ExternalLogoutAPIView,
     InvoiceProfileAPIView,
     SubscriptionPaymentAPIView,
+    UploadTransferReceiptAPIView,
 )
 
 app_name = "users"
@@ -30,5 +31,10 @@ urlpatterns = [
         "api/users/payments",
         SubscriptionPaymentAPIView.as_view(),
         name="api_subscription_payment",
+    ),
+    path(
+        "api/users/upload_transfer_record",
+        UploadTransferReceiptAPIView.as_view(),
+        name="user-upload-transfer-record",
     ),
 ]
