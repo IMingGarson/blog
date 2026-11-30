@@ -1,13 +1,18 @@
-{% extends 'internal/base.html' %} 
+{% extends 'internal/base.html' %}
 
 {% block content %}
 <style>
-  .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+  .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
   .header-title h2 { font-size: 28px; font-weight: 800; color: var(--text-main); letter-spacing: -0.5px; margin-bottom: 4px; }
   .header-title p { font-size: 14px; color: var(--text-muted); }
 
+  .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+  .filter-btn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--text-muted); background-color: transparent; border: 1px solid var(--border-color); transition: all 0.2s ease; }
+  .filter-btn:hover { color: var(--text-main); border-color: var(--text-main); }
+  .filter-btn.active { background-color: var(--text-main); color: white; border-color: var(--text-main); }
+
   .table-responsive { overflow-x: auto; }
-  .admin-table { width: 100%; border-collapse: collapse; min-width: 800px; text-align: left; }
+  .admin-table { width: 100%; border-collapse: collapse; min-width: 1040px; text-align: left; }
   .admin-table th { padding: 0 8px 12px 8px; border-bottom: 1px solid var(--text-main); font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
   .admin-table td { padding: 16px 8px; border-bottom: 1px solid var(--border-color); font-size: 14px; vertical-align: middle; }
   .admin-table tr { transition: background-color 0.2s ease; }
@@ -24,11 +29,16 @@
 
   .user-info { display: flex; flex-direction: column; gap: 4px; }
   .user-email { font-weight: 600; color: var(--text-main); font-size: 15px; }
+  .user-fullname { font-size: 13px; font-weight: 500; color: var(--text-main); }
   .user-phone { font-size: 13px; color: var(--text-muted); }
 
   .payment-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
   .payment-highlight { font-weight: 600; color: var(--text-main); }
   .payment-sub { color: var(--text-muted); }
+
+  .sub-date-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .countdown-active { color: #16a34a; font-weight: 600; font-size: 12px; }
+  .countdown-expired { color: #dc2626; font-weight: 600; font-size: 12px; }
 
   .action-group { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
   .btn-action { display: inline-block; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none; border: none; cursor: pointer; transition: background-color 0.2s ease; }
@@ -46,6 +56,8 @@
   .page-info { color: var(--text-muted); }
 </style>
 
+{% now "U" as now_ts %}
+
 <div class="dashboard-header">
   <div class="header-title">
     <h2>會員管理</h2>
@@ -53,24 +65,36 @@
   </div>
 </div>
 
+<div class="filter-bar">
+  <a href="?" class="filter-btn {% if not current_filter %}active{% endif %}">全部會員</a>
+  <a href="?filter=article" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">文章訂閱者</a>
+  <a href="?filter=community" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">社群訂閱者</a>
+</div>
+
 <div class="table-responsive">
   <table class="admin-table">
     <thead>
       <tr>
-        <th style="width: 25%">帳號資訊</th>
-        <th style="width: 15%">訂閱狀態</th>
-        <th style="width: 35%">最新轉帳與發票資訊</th>
+        <th style="width: 22%">帳號</th>
+        <th style="width: 11%">訂閱狀態</th>
+        <th style="width: 27%">最新轉帳與發票資訊</th>
         <th style="width: 10%">註冊日期</th>
-        <th style="width: 15%; text-align: right">操作</th>
+        <th style="width: 10%">訂閱型態</th>
+        <th style="width: 12%">訂閱到期日</th>
+        <th style="width: 8%; text-align: right">操作</th>
       </tr>
     </thead>
     <tbody>
       {% for user in users %}
+      {% with latest_payment=user.latest_payments.0 %}
       <tr class="{% if not user.is_active %}row-suspended{% endif %}">
         <td>
           <div class="user-info">
             <span class="user-email">{{ user.email }}</span>
-            <span class="user-phone">{{ user.username }} · {{ user.phone_number|default:"未提供門號" }}</span>
+            <span class="user-fullname">
+              全名：{% if latest_payment and latest_payment.customer_fullname %}{{ latest_payment.customer_fullname }}{% elif user.customer_fullname %}{{ user.customer_fullname }}{% else %}<span style="color: var(--text-muted);">【未填寫】</span>{% endif %}
+            </span>
+            <span class="user-phone">{{ user.phone_number|default:"未提供門號" }}</span>
           </div>
         </td>
 
@@ -79,7 +103,7 @@
             <span class="badge badge-red">停權中</span>
           {% elif user.is_subscriber %}
             <span class="badge badge-green">已訂閱</span>
-          {% elif user.latest_payments and user.latest_payments.0.status == 'PENDING' %}
+          {% elif latest_payment and latest_payment.status == 'PENDING' %}
             <span class="badge badge-amber">審核中</span>
           {% else %}
             <span class="badge badge-gray">未訂閱</span>
@@ -87,17 +111,18 @@
         </td>
 
         <td>
-          {% if user.latest_payments %}
-            {% with payment=user.latest_payments.0 %}
+          {% if latest_payment %}
             <div class="payment-info">
-              <div class="payment-highlight">金額：${{ payment.amount|floatformat:0 }} | 後五碼：{{ payment.account_last_5 }}</div>
-              {% if payment.invoice_type == 2 %}
-                <div class="payment-sub">二聯式發票 {% if payment.invoice_mobile_barcode %} | 載具：{{ payment.invoice_mobile_barcode }}{% endif %}</div>
-              {% elif payment.invoice_type == 3 %}
-                <div class="payment-sub">三聯式發票 | 抬頭：{{ payment.invoice_company_name }} | 統編：{{ payment.invoice_tax_id }}</div>
+              <div class="payment-highlight">金額：${{ latest_payment.amount|floatformat:0 }} | 後五碼：{{ latest_payment.account_last_5 }}</div>
+              {% if latest_payment.invoice_type == 2 %}
+                <div class="payment-sub">二聯式發票{% if latest_payment.invoice_mobile_barcode %} | 載具：{{ latest_payment.invoice_mobile_barcode }}{% endif %}</div>
+              {% elif latest_payment.invoice_type == 3 %}
+                <div class="payment-sub">三聯式發票 | 抬頭：{{ latest_payment.invoice_company_name }} | 統編：{{ latest_payment.invoice_tax_id }}</div>
+              {% endif %}
+              {% if user.community_code %}
+                <div class="payment-sub">社群驗證碼：{{ user.community_code }}</div>
               {% endif %}
             </div>
-            {% endwith %}
           {% else %}
             <span style="color: var(--text-muted); font-size: 13px;">無轉帳紀錄</span>
           {% endif %}
@@ -107,12 +132,35 @@
           {{ user.date_joined|date:"Y/m/d" }}
         </td>
 
+        <td style="color: var(--text-main); font-size: 13px;">
+          {% if latest_payment and latest_payment.subscription_period %}
+            {{ latest_payment.get_subscription_period_display }}
+          {% else %}
+            <span style="color: var(--text-muted);">-</span>
+          {% endif %}
+        </td>
+
+        <td>
+          {% if user.subscription_end_date %}
+            <div class="sub-date-info">
+              <span style="color: var(--text-main);">{{ user.subscription_end_date|date:"Y/m/d" }}</span>
+              {% if user.subscription_end_date|date:"U" > now_ts %}
+                <span class="countdown-active">剩餘 {{ user.subscription_end_date|timeuntil }}</span>
+              {% else %}
+                <span class="countdown-expired">已到期 {{ user.subscription_end_date|timesince }}</span>
+              {% endif %}
+            </div>
+          {% else %}
+            <span style="color: var(--text-muted); font-size: 13px;">-</span>
+          {% endif %}
+        </td>
+
         <td>
           <div class="action-group">
             {% if not user.is_active %}
               <button onclick="handleUserAction({{ user.id }}, 'restore', '確定要復原此帳號嗎？')" class="btn-action btn-amber">復原</button>
             {% else %}
-              {% if not user.is_subscriber and user.latest_payments and user.latest_payments.0.status == 'PENDING' %}
+              {% if not user.is_subscriber and latest_payment and latest_payment.status == 'PENDING' %}
                 <button onclick="upgradeUser({{ user.id }}, '{{ user.email|escapejs }}')" class="btn-action btn-green">開通權限</button>
               {% endif %}
               <button onclick="handleUserAction({{ user.id }}, 'suspend', '確定要停權此帳號嗎？')" class="btn-action btn-red">停權</button>
@@ -120,10 +168,11 @@
           </div>
         </td>
       </tr>
+      {% endwith %}
       {% empty %}
       <tr>
-        <td colspan="5" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
-          目前還沒有註冊的會員。
+        <td colspan="7" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
+          目前沒有符合條件的會員。
         </td>
       </tr>
       {% endfor %}
@@ -134,13 +183,13 @@
 {% if is_paginated %}
 <div class="pagination">
   {% if page_obj.has_previous %}
-  <a href="?page={{ page_obj.previous_page_number }}" class="page-link">← 上一頁</a>
+  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">← 上一頁</a>
   {% else %}
   <span class="page-disabled">← 上一頁</span>
   {% endif %}
   <span class="page-info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
   {% if page_obj.has_next %}
-  <a href="?page={{ page_obj.next_page_number }}" class="page-link">下一頁 →</a>
+  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">下一頁 →</a>
   {% else %}
   <span class="page-disabled">下一頁 →</span>
   {% endif %}
@@ -180,13 +229,13 @@
   async function upgradeUser(userId, email) {
     const invoiceNumber = prompt(`確認對帳無誤並已開立發票，要開通 ${email} 的訂閱權限嗎？\n\n請輸入已開立的「發票號碼」以供紀錄（留白亦可）：`, "");
     if (invoiceNumber === null) return;
-    
+
     try {
       const response = await fetch(`/api/internal/users/${userId}/upgrade`, {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          "X-CSRFToken": getCookie("csrftoken") 
+          "X-CSRFToken": getCookie("csrftoken")
         },
         body: JSON.stringify({ invoice_number: invoiceNumber.trim() })
       });

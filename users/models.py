@@ -14,6 +14,10 @@ class User(AbstractUser):
     is_subscriber = models.BooleanField(default=False)
     subscription_end_date = models.DateTimeField(null=True, blank=True)
 
+    community_code = models.TextField(
+        max_length=15, default=None, blank=True, null=True
+    )
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
 
@@ -98,6 +102,11 @@ class UserInvoiceProfile(models.Model):
         db_table = "user_invoice_profiles"
 
 
+class SubscriptionPeriod(models.IntegerChoices):
+    MONTHLY = 1, "一個月"
+    YEARLY = 2, "一年"
+
+
 class SubscriptionPayment(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "待審核"
@@ -106,6 +115,13 @@ class SubscriptionPayment(models.Model):
 
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="subscription_payments"
+    )
+    customer_fullname = models.CharField(
+        max_length=255, default=None, blank=False, null=False
+    )
+    subscription_period = models.IntegerField(
+        choices=SubscriptionPeriod.choices,
+        default=SubscriptionPeriod.MONTHLY,
     )
 
     account_last_5 = models.CharField(max_length=5)
@@ -123,6 +139,7 @@ class SubscriptionPayment(models.Model):
         max_length=10, choices=Status.choices, default=Status.PENDING
     )
     invoice_number = models.CharField(max_length=50, null=True, blank=True)
+    is_community = models.BooleanField(default=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

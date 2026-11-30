@@ -210,12 +210,19 @@ class ExternalLoginAPIView(APIView):
         user = authenticate(request, email=email, password=password)
 
         if user is not None:
-            # 拒絕未通過驗證的登入
             if not (user.is_email_verified and user.is_phone_verified):
                 return Response(
                     {"error": "請先完成雙重驗證才能登入。"},
                     status=status.HTTP_403_FORBIDDEN,
                 )
+
+            if (
+                user.is_subscriber
+                and user.subscription_end_date
+                and user.subscription_end_date < timezone.now()
+            ):
+                user.is_subscriber = False
+                user.save(update_fields=["is_subscriber"])
 
             login(request, user)
             return Response(
@@ -268,16 +275,26 @@ class SubscriptionPaymentAPIView(APIView):
 
         if has_pending:
             return Response(
-                {"error": "您目前已經有一筆待審核的訂閱紀錄，請耐心等候管理員確認。"},
+                {"error": "您目前已經有一筆待審核的訂閱紀錄，請等候管理員確認。"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         serializer = SubscriptionPaymentSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save(user=request.user)
+            payment = serializer.save(user=request.user)
+            community_code = (
+                payment.user.community_code if payment.is_community else None
+            )
+            message = (
+                "訂閱申請已提交，請持您的專屬號碼私訊 IG 粉專，並等候管理員審核。"
+                if community_code
+                else "訂閱申請已提交，請等候管理員審核。"
+            )
             return Response(
-                {"message": "訂閱申請已提交，請等候管理員審核。"},
+                {
+                    "message": message,
+                    "community_code": community_code,
+                },
                 status=status.HTTP_201_CREATED,
             )
-
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

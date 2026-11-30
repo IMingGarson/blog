@@ -3,8 +3,15 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.mail import send_mail
+from django.utils.crypto import get_random_string
 
 logger = logging.getLogger(__name__)
+
+
+def generate_community_promo_code() -> str:
+    return get_random_string(
+        length=6, allowed_chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    )
 
 
 def send_sns_otp_sms(phone_number: str, code: str) -> bool:
@@ -19,7 +26,7 @@ def send_sns_otp_sms(phone_number: str, code: str) -> bool:
     else:
         e164_number = phone_number
 
-    message = f"【你的專案名稱】您的驗證碼為：{code}，請在 10 分鐘內輸入。請勿將此驗證碼告訴任何人。"
+    message = f"【Timmy 部落格】您的驗證碼為：{code}，請在 10 分鐘內輸入。請勿將此驗證碼告訴任何人。"
 
     try:
         sns_client = boto3.client(
@@ -52,9 +59,9 @@ def send_sns_otp_sms(phone_number: str, code: str) -> bool:
 
 def send_otp_email(email_address: str, code: str) -> bool:
     """使用 Django 內建 SMTP 發送 Email OTP 驗證碼"""
-    subject = "【Timmy Blog】註冊驗證碼"
+    subject = "【Timmy 部落格】註冊驗證碼"
     message = (
-        f"歡迎加入 Timmy Blog！\n\n"
+        f"歡迎加入 Timmy 部落格！\n\n"
         f"您的 Email 驗證碼為：{code}\n\n"
         f"請在 10 分鐘內回到網站輸入此驗證碼。若您並未請求此驗證碼，請忽略這封信。"
     )

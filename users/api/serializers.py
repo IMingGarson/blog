@@ -4,6 +4,7 @@ from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from users.models import UserInvoiceProfile, InvoiceType, SubscriptionPayment
+from users.services import generate_community_promo_code
 
 User = get_user_model()
 
@@ -27,9 +28,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         """業務與資安防護：限定網域，並明確阻擋重複註冊"""
         domain = value.split("@")[-1].lower()
         if domain not in ["gmail.com", "hotmail.com"]:
-            raise serializers.ValidationError(
-                "目前僅開放 @gmail.com 與 @hotmail.com 信箱註冊。"
-            )
+            raise serializers.ValidationError("目前僅開放 Gmail 與 Hotmail 信箱註冊。")
 
         if User.objects.filter(email=value).exists():
             raise serializers.ValidationError("此信箱已被註冊。")
@@ -43,7 +42,6 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
                 "手機門號格式錯誤，請輸入 09 開頭的 10 碼數字。"
             )
 
-        # 明確的 DB 查詢阻擋
         if User.objects.filter(phone_number=value).exists():
             raise serializers.ValidationError("此手機門號已被註冊。")
 
@@ -78,6 +76,9 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "account_last_5",
+            "is_community",
+            "customer_fullname",
+            "subscription_period",
             "amount",
             "invoice_type",
             "invoice_buyer_name",
@@ -89,6 +90,11 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "status", "created_at"]
+
+    def validate_customer_fullname(self, value):
+        if not isinstance(value, str) or not len(value):
+            raise serializers.ValidationError("請輸入全名。")
+        return value
 
     def validate_account_last_5(self, value):
         if not re.match(r"^\d{5}$", value):
@@ -125,9 +131,9 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
         remember_invoice = validated_data.pop("remember_invoice", False)
 
         payment = super().create(validated_data)
+        user = payment.user
 
         if remember_invoice:
-            user = payment.user
             UserInvoiceProfile.objects.update_or_create(
                 user=user,
                 defaults={
@@ -138,6 +144,13 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
                     "tax_id": payment.invoice_tax_id,
                 },
             )
+
+        if payment.is_community:
+            code = generate_community_promo_code()
+            while User.objects.filter(community_code=code).exists():
+                code = generate_community_promo_code()
+            user.community_code = code
+            user.save(update_fields=["community_code"])
 
         return payment
 

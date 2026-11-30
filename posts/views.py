@@ -1,10 +1,10 @@
 from django.db import transaction
 from rest_framework import viewsets, permissions
 from posts.models import Post
-from users.models import User, SubscriptionPayment
+from users.models import User, SubscriptionPayment, SubscriptionPeriod
 from .serializers import PostSerializer
 from rest_framework import status
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.views.generic import TemplateView, ListView, DetailView
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.utils.decorators import method_decorator
@@ -14,12 +14,17 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from django.views.decorators.cache import never_cache
-
+from django.utils import timezone
+from datetime import timedelta
 from django.core.cache import cache
-from django.http import Http404
 from types import SimpleNamespace
+from django.core.mail import send_mail
 
 POST_CACHE_TTL = 60 * 60 * 72
+SUB_PERIOD_MAP = {
+    SubscriptionPeriod.MONTHLY: 30,
+    SubscriptionPeriod.YEARLY: 365,
+}
 
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -162,11 +167,29 @@ class InternalUserListView(AdminRequiredMixin, ListView):
             to_attr="latest_payments",
         )
 
-        return (
+        queryset = (
             User.objects.filter(is_superuser=False)
             .prefetch_related(latest_payments)
             .order_by("-date_joined")
         )
+
+        current_filter = self.request.GET.get("filter", "")
+        if current_filter == "article":
+            queryset = queryset.filter(is_subscriber=True).filter(
+                Q(community_code__isnull=True) | Q(community_code="")
+            )
+        elif current_filter == "community":
+            queryset = queryset.filter(
+                is_subscriber=True,
+                community_code__isnull=False,
+            ).exclude(community_code="")
+
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["current_filter"] = self.request.GET.get("filter", "")
+        return context
 
 
 class AdminUserActionAPIView(AdminRequiredMixin, APIView):
@@ -176,23 +199,66 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
 
     @transaction.atomic
     def post(self, request, pk, action):
+        now = timezone.now()
         user = get_object_or_404(User, pk=pk)
 
         if action == "upgrade":
-            user.is_subscriber = True
-            user.save(update_fields=["is_subscriber"])
-
-            # 將最新一筆待審核的轉帳單設為「已核准」
             pending_payment = user.subscription_payments.filter(
                 status=SubscriptionPayment.Status.PENDING
             ).first()
             if pending_payment:
+                period = pending_payment.subscription_period
+                add_days = SUB_PERIOD_MAP.get(period, 1)
+                base_time = (
+                    user.subscription_end_date
+                    if user.subscription_end_date and user.subscription_end_date > now
+                    else now
+                )
+                user.is_subscriber = True
+                user.subscription_end_date = base_time + timedelta(days=add_days)
+                user.save(update_fields=["is_subscriber", "subscription_end_date"])
+
                 pending_payment.status = SubscriptionPayment.Status.COMPLETED
-                # 如果有輸入發票號碼，這裡可以順便寫入 (假設前端有傳)
                 invoice_number = request.data.get("invoice_number", None)
                 if invoice_number:
                     pending_payment.invoice_number = invoice_number
                 pending_payment.save(update_fields=["status", "invoice_number"])
+
+            # Send notification email to user
+            end_date_str = (
+                user.subscription_end_date.strftime("%Y-%m-%d")
+                if user.subscription_end_date
+                else ""
+            )
+            subject = "【Timmy 部落格】會員升級通知"
+            community_section = (
+                f"【專屬社群加入方式】\n"
+                f"您的專屬驗證碼為：{user.community_code}\n"
+                f"請攜帶此驗證碼私訊 IG 粉專，我們將協助您加入會員專屬社群。\n\n"
+                if pending_payment.is_community and user.community_code
+                else "\n\n"
+            )
+            message = (
+                f"歡迎加入 Timmy 部落格！\n\n"
+                f"謝謝您的支持！您的訂閱申請已通過審核，現在您可以閱讀所有訂閱專屬文章。\n"
+                f"・訂閱方案：{pending_payment.get_subscription_period_display()}\n"
+                f"・訂閱有效期限至：{end_date_str}\n\n"
+                f"{community_section}"
+                f"立即前往閱讀：https://timmycapital.com.tw\n\n"
+                f"若有任何問題，歡迎隨時回信與我們聯繫。\n"
+                f"非常感謝您的支持\nTimmy 部落格管理團隊 敬上\n"
+            )
+
+            try:
+                send_mail(
+                    subject=subject,
+                    message=message,
+                    from_email="no-reply@timmycapital.com.tw",
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                pass
 
             return Response({"message": "開通權限成功"}, status=status.HTTP_200_OK)
 
