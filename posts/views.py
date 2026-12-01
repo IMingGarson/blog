@@ -175,6 +175,18 @@ class InternalUserListView(AdminRequiredMixin, ListView):
 
         queryset = (
             User.objects.filter(is_superuser=False)
+            .only(
+                "id",
+                "username",
+                "email",
+                "phone_number",
+                "is_active",
+                "is_subscriber",
+                "subscription_end_date",
+                "community_code",
+                "community_name",
+                "date_joined",
+            )
             .prefetch_related(latest_payments, receipts_prefetch)
             .order_by("-date_joined")
         )
@@ -199,6 +211,11 @@ class InternalUserListView(AdminRequiredMixin, ListView):
         now = timezone.now()
         page_users = context.get("users") or context.get("object_list") or []
         for u in page_users:
+            cleaned_community_name = (u.community_name or "").strip()
+            u.formatted_community_name = (
+                f"{u.id}-{cleaned_community_name}" if cleaned_community_name else None
+            )
+
             if u.subscription_end_date:
                 diff = u.subscription_end_date - now
                 if diff.total_seconds() > 0:

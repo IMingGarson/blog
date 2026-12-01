@@ -75,11 +75,11 @@
             <h3 class="text-base sm:text-lg font-bold text-amber-950">付款資料審核中，請耐心等待</h3>
           </div>
           <p id="pending-review-message" class="text-amber-900 text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">
-            {{ pending_message|default:"您已提交轉帳與訂閱申請，請耐心等待管理員確認款項與開立發票，完成後將為您開通權限。" }}
+            {{ pending_message|default:"您已送出轉帳與訂閱申請，請耐心等待管理員確認款項與開立發票，完成後將為您開通權限。" }}
           </p>
           {% if pending_payment %}
           <div class="text-xs text-amber-800 pt-1">
-            提交金額：NT$ {{ pending_payment.amount|floatformat:0 }}｜轉帳後五碼：{{ pending_payment.account_last_5 }}
+            轉帳金額：NT$ {{ pending_payment.amount|floatformat:0 }}｜轉帳後五碼：{{ pending_payment.account_last_5 }}
           </div>
           {% endif %}
           <div
@@ -173,7 +173,14 @@
             <form id="subscription-form" class="space-y-4">
               <div>
                 <label for="customer_fullname" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">全名</label>
-                <input type="text" id="customer_fullname" required placeholder="請輸入您的真實全名" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
+                <input type="text" id="customer_fullname" maxlength="255" required placeholder="請輸入您的真實全名" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
+              </div>
+
+              <!-- 選擇「訂閱社群」時顯示於全名下方 -->
+              <div id="community-name-field">
+                <label for="customer_community_name" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">社群名稱</label>
+                <input type="text" id="customer_community_name" maxlength="15" placeholder="限 1～15 個中英文或數字（不可全形或特殊符號）" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
+                <p class="text-[11px] text-gray-500 mt-1">最多 15 個中英文數字，可大小寫組合；不可使用全形字元或特殊符號。</p>
               </div>
 
               <div>
@@ -181,16 +188,17 @@
                 <input type="text" id="account_last_5" inputmode="numeric" pattern="\d{5}" maxlength="5" required placeholder="例如：12345" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
               </div>
 
-              <!-- 轉帳截圖上傳欄位 -->
+              <!-- 轉帳截圖上傳欄位（必填） -->
               <div>
                 <label for="receipt_image" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-                  轉帳截圖（限 JPG / PNG，每小時限上傳 1 張）
+                  轉帳截圖（必填，限 JPG / PNG）
                 </label>
                 <div class="p-3.5 bg-white border border-dashed border-gray-300 rounded-xl space-y-3">
                   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <input
                       type="file"
                       id="receipt_image"
+                      required
                       accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                       class="block w-full text-xs sm:text-sm text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-900 file:text-white hover:file:bg-gray-800 cursor-pointer"
                     />
@@ -221,7 +229,7 @@
               <div id="b2c-fields" class="space-y-4 hidden">
                 <div>
                   <label for="invoice_mobile_barcode" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">手機條碼載具 (選填)</label>
-                  <input type="text" id="invoice_mobile_barcode" placeholder="/ABC1234" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
+                  <input type="text" id="invoice_mobile_barcode" maxlength="20" placeholder="/ABC1234" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
                 </div>
               </div>
 
@@ -229,7 +237,7 @@
               <div id="b2b-fields" class="space-y-4 hidden">
                 <div>
                   <label for="invoice_company_name" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">公司抬頭</label>
-                  <input type="text" id="invoice_company_name" placeholder="某某股份有限公司" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
+                  <input type="text" id="invoice_company_name" maxlength="100" placeholder="某某股份有限公司" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
                 </div>
                 <div>
                   <label for="invoice_tax_id" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">統一編號 (8碼)</label>
@@ -243,13 +251,11 @@
                 <label for="remember_invoice" class="text-xs sm:text-sm text-gray-600 select-none cursor-pointer">記住此次發票資訊，下次自動帶入</label>
               </div>
 
-              <!-- 提交按鈕 -->
               <button type="submit" id="submit-btn" class="w-full min-h-[48px] bg-black text-white rounded-xl py-3 px-4 text-sm sm:text-base font-medium hover:bg-gray-800 transition-colors flex justify-center items-center mt-4 cursor-pointer">
                 我已轉帳，送出審核申請
               </button>
             </form>
 
-            <!-- 狀態提示訊息容器 -->
             <div id="status-message" class="hidden mt-4 p-4 rounded-xl text-xs sm:text-sm text-center font-medium whitespace-pre-line break-words"></div>
           </div>
         </div>
@@ -267,6 +273,17 @@
           1: { amount: 299, text: "299", periodLabel: "一個月", planLabel: "訂閱文章" },
           2: { amount: 3299, text: "3,299", periodLabel: "一年", planLabel: "訂閱文章" }
         }
+      };
+
+      const PAYLOAD_CONSTRAINTS = {
+        customerFullnameMaxLen: 255,
+        communityNameRegex: /^[\u4e00-\u9fffA-Za-z0-9]{1,15}$/,
+        accountLast5Regex: /^\d{5}$/,
+        mobileBarcodeRegex: /^\/[0-9A-Z.+\-]{7}$/,
+        companyNameMaxLen: 100,
+        taxIdRegex: /^\d{8}$/,
+        validPeriods: [1, 2],
+        validInvoiceTypes: [2, 3]
       };
 
       const MAX_RECEIPT_SIZE = 5 * 1024 * 1024; // 5MB
@@ -310,9 +327,65 @@
         if (pendingCard) pendingCard.classList.remove("hidden");
       }
 
+      function validatePayload(payload) {
+        if (!payload.customer_fullname) {
+          return "請輸入全名。";
+        }
+        if (payload.customer_fullname.length > PAYLOAD_CONSTRAINTS.customerFullnameMaxLen) {
+          return "全名不可超過 255 個字元。";
+        }
+
+        if (payload.is_community) {
+          if (!payload.customer_community_name) {
+            return "選擇訂閱社群時必須填寫社群名稱。";
+          }
+          if (!PAYLOAD_CONSTRAINTS.communityNameRegex.test(payload.customer_community_name)) {
+            return "社群名稱限 1～15 個中英文或數字，不可包含全形字元或特殊符號。";
+          }
+        }
+
+        if (!PAYLOAD_CONSTRAINTS.validPeriods.includes(payload.subscription_period)) {
+          return "訂閱週期僅支援一個月或一年。";
+        }
+
+        if (!PAYLOAD_CONSTRAINTS.accountLast5Regex.test(payload.account_last_5)) {
+          return "請輸入正確的帳號後五碼（5 位數字）。";
+        }
+
+        const tierKey = payload.is_community ? "community" : "article";
+        const expectedAmount = PRICE_TABLE[tierKey][payload.subscription_period]?.amount;
+        if (typeof payload.amount !== "number" || payload.amount !== expectedAmount) {
+          return "訂閱金額與選定方案不符。";
+        }
+
+        if (!PAYLOAD_CONSTRAINTS.validInvoiceTypes.includes(payload.invoice_type)) {
+          return "發票類型僅支援二聯式或三聯式。";
+        }
+
+        if (payload.invoice_type === 2) {
+          if (payload.invoice_mobile_barcode && !PAYLOAD_CONSTRAINTS.mobileBarcodeRegex.test(payload.invoice_mobile_barcode)) {
+            return "手機條碼載具格式錯誤（應為 / 開頭加上 7 碼英數字）。";
+          }
+        } else if (payload.invoice_type === 3) {
+          if (!payload.invoice_company_name) {
+            return "三聯式發票必須填寫公司抬頭。";
+          }
+          if (payload.invoice_company_name.length > PAYLOAD_CONSTRAINTS.companyNameMaxLen) {
+            return "公司抬頭不可超過 100 個字元。";
+          }
+          if (!PAYLOAD_CONSTRAINTS.taxIdRegex.test(payload.invoice_tax_id)) {
+            return "三聯式發票必須填寫 8 碼統一編號。";
+          }
+        }
+
+        return null;
+      }
+
       document.addEventListener("DOMContentLoaded", async () => {
         const tabCommunity = document.getElementById("tab-community");
         const tabArticle = document.getElementById("tab-article");
+        const communityNameField = document.getElementById("community-name-field");
+        const communityNameInput = document.getElementById("customer_community_name");
         const periodButtons = document.querySelectorAll(".period-btn");
         const highlightPeriod = document.getElementById("highlight-period");
         const highlightAmount = document.getElementById("highlight-amount");
@@ -331,6 +404,8 @@
         let isCommunity = true;
         let selectedPeriod = 1;
         let previewObjectUrl = null;
+        let uploadedReceiptUrl = null;
+        let uploadedReceiptSignature = null;
 
         const ACTIVE_TAB_CLASS = "min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl text-sm font-bold transition-all bg-black text-white shadow-sm cursor-pointer whitespace-nowrap";
         const INACTIVE_TAB_CLASS = "min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl text-sm font-bold transition-all text-gray-600 hover:text-gray-900 cursor-pointer whitespace-nowrap";
@@ -353,6 +428,10 @@
               tabCommunity.className = INACTIVE_TAB_CLASS;
               tabArticle.className = ACTIVE_TAB_CLASS;
             }
+          }
+
+          if (communityNameField) {
+            communityNameField.classList.toggle("hidden", !isCommunity);
           }
 
           periodButtons.forEach((btn) => {
@@ -396,13 +475,14 @@
 
         syncSelectionUI();
 
-        // 截圖選擇與預覽處理
         function resetReceiptInput() {
           if (receiptInput) receiptInput.value = "";
           if (previewObjectUrl) {
             URL.revokeObjectURL(previewObjectUrl);
             previewObjectUrl = null;
           }
+          uploadedReceiptUrl = null;
+          uploadedReceiptSignature = null;
           if (receiptPreviewImg) receiptPreviewImg.src = "";
           if (receiptPreviewWrap) receiptPreviewWrap.classList.add("hidden");
           if (clearReceiptBtn) clearReceiptBtn.classList.add("hidden");
@@ -413,7 +493,9 @@
         }
 
         function validateReceiptFile(file) {
-          if (!file) return null;
+          if (!file) {
+            return "請先選擇並上傳轉帳截圖（限 JPG / PNG）。";
+          }
           const lowerName = (file.name || "").toLowerCase();
           const hasValidExt = ALLOWED_RECEIPT_EXTS.some((ext) => lowerName.endsWith(ext));
           const hasValidType = ALLOWED_RECEIPT_TYPES.includes((file.type || "").toLowerCase());
@@ -445,6 +527,8 @@
             if (previewObjectUrl) {
               URL.revokeObjectURL(previewObjectUrl);
             }
+            uploadedReceiptUrl = null;
+            uploadedReceiptSignature = null;
             previewObjectUrl = URL.createObjectURL(file);
             receiptPreviewImg.src = previewObjectUrl;
             receiptPreviewWrap.classList.remove("hidden");
@@ -458,7 +542,6 @@
           clearReceiptBtn.addEventListener("click", resetReceiptInput);
         }
 
-        // 切換二聯/三聯欄位顯示（二聯式手機條碼預設保持隱藏，切到三聯式顯示三聯欄位）
         if (invoiceTypeSelect) {
           invoiceTypeSelect.addEventListener("change", (e) => {
             if (e.target.value === "3") {
@@ -471,7 +554,6 @@
           });
         }
 
-        // 自動帶入使用者先前儲存的預設發票設定
         try {
           const res = await fetch("/api/users/invoice-profile", { credentials: "same-origin" });
           if (res.ok && invoiceTypeSelect) {
@@ -498,22 +580,46 @@
             const submitBtn = document.getElementById("submit-btn");
             const statusMsg = document.getElementById("status-message");
 
+            const plan = getCurrentPlan();
+            const communityName = isCommunity && communityNameInput
+              ? communityNameInput.value.trim()
+              : "";
+
+            const payload = {
+              customer_fullname: document.getElementById("customer_fullname").value.trim(),
+              customer_community_name: communityName,
+              subscription_period: selectedPeriod,
+              is_community: isCommunity,
+              account_last_5: document.getElementById("account_last_5").value.trim(),
+              amount: plan.amount,
+              invoice_type: Number(invoiceTypeSelect.value),
+              invoice_mobile_barcode: document.getElementById("invoice_mobile_barcode").value.trim().toUpperCase(),
+              invoice_company_name: document.getElementById("invoice_company_name").value.trim(),
+              invoice_tax_id: document.getElementById("invoice_tax_id").value.trim(),
+              remember_invoice: document.getElementById("remember_invoice").checked
+            };
+
+            const payloadError = validatePayload(payload);
             const receiptFile = receiptInput && receiptInput.files ? receiptInput.files[0] : null;
-            if (receiptFile) {
-              const fileError = validateReceiptFile(receiptFile);
-              if (fileError) {
-                statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
-                statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
-                statusMsg.textContent = fileError;
-                return;
-              }
+            const fileError = validateReceiptFile(receiptFile);
+
+            if (payloadError || fileError) {
+              statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
+              statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
+              statusMsg.textContent = payloadError || fileError;
+              return;
             }
 
             submitBtn.disabled = true;
-            submitBtn.textContent = receiptFile ? "上傳截圖中..." : "提交中...";
+            submitBtn.textContent = "上傳中";
 
-            let receiptImageUrl = null;
-            if (receiptFile) {
+            const currentFileSig = `${receiptFile.name}_${receiptFile.size}_${receiptFile.lastModified}`;
+            let receiptImageUrl =
+              uploadedReceiptUrl && uploadedReceiptSignature === currentFileSig
+                ? uploadedReceiptUrl
+                : null;
+
+            if (!receiptImageUrl) {
               try {
                 const formData = new FormData();
                 formData.append("file", receiptFile);
@@ -537,6 +643,8 @@
                   return;
                 }
                 receiptImageUrl = uploadData.image_url || null;
+                uploadedReceiptUrl = receiptImageUrl;
+                uploadedReceiptSignature = currentFileSig;
               } catch (err) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "我已轉帳，送出審核申請";
@@ -547,21 +655,8 @@
               }
             }
 
-            submitBtn.textContent = "提交中...";
-            const plan = getCurrentPlan();
-            const payload = {
-              customer_fullname: document.getElementById("customer_fullname").value.trim(),
-              subscription_period: selectedPeriod,
-              is_community: isCommunity,
-              account_last_5: document.getElementById("account_last_5").value.trim(),
-              amount: plan.amount,
-              invoice_type: Number(invoiceTypeSelect.value),
-              invoice_mobile_barcode: document.getElementById("invoice_mobile_barcode").value.trim(),
-              invoice_company_name: document.getElementById("invoice_company_name").value.trim(),
-              invoice_tax_id: document.getElementById("invoice_tax_id").value.trim(),
-              remember_invoice: document.getElementById("remember_invoice").checked,
-              receipt_image_url: receiptImageUrl
-            };
+            payload.receipt_image_url = receiptImageUrl;
+            submitBtn.textContent = "上傳中...";
 
             try {
               const response = await fetch("/api/users/payments", {

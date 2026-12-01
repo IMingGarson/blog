@@ -3,7 +3,12 @@ from django.db import transaction
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
-from users.models import UserInvoiceProfile, InvoiceType, SubscriptionPayment
+from users.models import (
+    UserInvoiceProfile,
+    InvoiceType,
+    SubscriptionPayment,
+    SubscriptionPeriod,
+)
 from users.services import generate_community_promo_code
 
 User = get_user_model()
@@ -68,8 +73,20 @@ class OTPVerificationSerializer(serializers.Serializer):
     phone_code = serializers.CharField(max_length=6, min_length=6, required=True)
 
 
+COMMUNITY_NAME_REGEX = re.compile(r"^[\u4e00-\u9fffA-Za-z0-9]{1,15}$")
+ALLOWED_AMOUNTS = {
+    (True, SubscriptionPeriod.MONTHLY): 1199,
+    (True, SubscriptionPeriod.YEARLY): 13999,
+    (False, SubscriptionPeriod.MONTHLY): 299,
+    (False, SubscriptionPeriod.YEARLY): 3299,
+}
+
+
 class SubscriptionPaymentSerializer(serializers.ModelSerializer):
     remember_invoice = serializers.BooleanField(write_only=True, default=False)
+    customer_community_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=15
+    )
 
     class Meta:
         model = SubscriptionPayment
@@ -78,6 +95,7 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
             "account_last_5",
             "is_community",
             "customer_fullname",
+            "customer_community_name",
             "subscription_period",
             "amount",
             "invoice_type",
@@ -92,33 +110,90 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "status", "created_at"]
 
     def validate_customer_fullname(self, value):
-        if not isinstance(value, str) or not len(value):
+        cleaned = value.strip() if isinstance(value, str) else ""
+        if not cleaned:
             raise serializers.ValidationError("請輸入全名。")
-        return value
+        if len(cleaned) > 255:
+            raise serializers.ValidationError("全名不可超過 255 個字元。")
+        return cleaned
+
+    def validate_customer_community_name(self, value):
+        if value is None or value == "":
+            return ""
+        if not isinstance(value, str):
+            raise serializers.ValidationError("社群名稱格式錯誤。")
+        cleaned = value.strip()
+        if not cleaned:
+            return ""
+        if not COMMUNITY_NAME_REGEX.match(cleaned):
+            raise serializers.ValidationError(
+                "社群名稱限 1～15 個中英文或數字，不可包含全形字元、空白或特殊符號。"
+            )
+        return cleaned
 
     def validate_account_last_5(self, value):
-        if not re.match(r"^\d{5}$", value):
+        cleaned = value.strip() if isinstance(value, str) else ""
+        if not re.match(r"^\d{5}$", cleaned):
             raise serializers.ValidationError("請輸入正確的帳號後五碼 (5位數字)。")
+        return cleaned
+
+    def validate_subscription_period(self, value):
+        if value not in (SubscriptionPeriod.MONTHLY, SubscriptionPeriod.YEARLY):
+            raise serializers.ValidationError("訂閱週期僅支援一個月 (1) 或一年 (2)。")
+        return value
+
+    def validate_invoice_type(self, value):
+        if value not in (InvoiceType.B2C, InvoiceType.B2B):
+            raise serializers.ValidationError("發票類型僅支援二聯式 (2) 或三聯式 (3)。")
         return value
 
     def validate_invoice_mobile_barcode(self, value):
-        if value and not re.match(r"^\/[0-9A-Z.+\-]{7}$", value):
+        cleaned = value.strip().upper() if isinstance(value, str) else ""
+        if cleaned and not re.match(r"^\/[0-9A-Z.+\-]{7}$", cleaned):
             raise serializers.ValidationError(
                 "手機條碼載具格式錯誤 (應為 / 開頭加上 7 碼英數字)。"
             )
-        return value
+        return cleaned
+
+    def validate_invoice_company_name(self, value):
+        cleaned = value.strip() if isinstance(value, str) else ""
+        if len(cleaned) > 100:
+            raise serializers.ValidationError("公司抬頭不可超過 100 個字元。")
+        return cleaned
+
+    def validate_invoice_tax_id(self, value):
+        cleaned = value.strip() if isinstance(value, str) else ""
+        if cleaned and not re.match(r"^\d{8}$", cleaned):
+            raise serializers.ValidationError("統一編號必須為 8 碼數字。")
+        return cleaned
 
     def validate(self, data):
-        invoice_type = data.get("invoice_type", InvoiceType.B2C)
+        is_community = bool(data.get("is_community", False))
+        period = data.get("subscription_period", SubscriptionPeriod.MONTHLY)
+        amount = data.get("amount")
 
-        # 三聯式發票驗證
+        expected_amount = ALLOWED_AMOUNTS.get((is_community, period))
+        if expected_amount is not None and amount is not None:
+            if int(amount) != expected_amount:
+                raise serializers.ValidationError(
+                    {"amount": f"所選方案應繳金額為 NT$ {expected_amount}。"}
+                )
+
+        if is_community:
+            comm_name = (data.get("customer_community_name") or "").strip()
+            if not comm_name:
+                raise serializers.ValidationError(
+                    {"customer_community_name": "選擇訂閱社群時必須填寫社群名稱。"}
+                )
+
+        invoice_type = data.get("invoice_type", InvoiceType.B2C)
         if invoice_type == InvoiceType.B2B:
-            if not data.get("invoice_company_name"):
+            if not (data.get("invoice_company_name") or "").strip():
                 raise serializers.ValidationError(
                     {"invoice_company_name": "三聯式發票必須填寫公司抬頭。"}
                 )
 
-            tax_id = data.get("invoice_tax_id", "")
+            tax_id = (data.get("invoice_tax_id") or "").strip()
             if not re.match(r"^\d{8}$", tax_id):
                 raise serializers.ValidationError(
                     {"invoice_tax_id": "三聯式發票必須填寫 8 碼統一編號。"}
@@ -129,7 +204,7 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         remember_invoice = validated_data.pop("remember_invoice", False)
-
+        customer_community_name = validated_data.pop("customer_community_name", "")
         payment = super().create(validated_data)
         user = payment.user
 
@@ -150,7 +225,8 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
             while User.objects.filter(community_code=code).exists():
                 code = generate_community_promo_code()
             user.community_code = code
-            user.save(update_fields=["community_code"])
+            user.community_name = customer_community_name or None
+            user.save(update_fields=["community_code", "community_name"])
 
         return payment
 

@@ -18,6 +18,9 @@ class User(AbstractUser):
     community_code = models.TextField(
         max_length=15, default=None, blank=True, null=True
     )
+    community_name = models.TextField(
+        max_length=15, default=None, blank=True, null=True
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
