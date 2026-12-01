@@ -1,4 +1,6 @@
-{% extends 'internal/base.html' %} {% block content %}
+{% extends 'internal/base.html' %}
+{% load static %}
+{% block content %}
 
 <style>
   .page-header {
@@ -296,9 +298,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.31.7/dist/editorjs.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@editorjs/header@2.8.9/dist/header.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@editorjs/list@2.0.9/dist/editorjs-list.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@editorjs/simple-image@1.6.0/dist/simple-image.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@editorjs/quote@2.7.6/dist/quote.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@editorjs/underline@1.2.1"></script>
+<script src="{% static 'js/simple-image.js' %}"></script>
+<link rel="stylesheet" href="{% static 'css/simple-image.css' %}">
 
 <!-- Community Undo/Redo plugin. Version 2.0.28 is documented as beta. -->
 <script src="https://cdn.jsdelivr.net/npm/editorjs-undo@2.0.28"></script>
@@ -329,7 +332,7 @@
         EditorJS: window.EditorJS,
         Header: window.Header,
         EditorjsList: window.EditorjsList,
-        SimpleImage: window.SimpleImage,
+        SimpleImage: SimpleImage,
         Quote: window.Quote,
         Underline: window.Underline,
       };
@@ -388,8 +391,11 @@
             },
 
             image: {
-              class: window.SimpleImage,
+              class: SimpleImage,
               inlineToolbar: true,
+              config: {
+                placeholder: '請輸入圖片網址',
+              },
             },
 
             quote: {

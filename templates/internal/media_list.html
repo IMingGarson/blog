@@ -1,0 +1,397 @@
+{% extends 'internal/base.html' %} {% block content %}
+<style>
+  .dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .header-title h2 {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .header-title p {
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .upload-card {
+    background-color: #fafafa;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .upload-form {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .upload-file-input {
+    flex: 1 1 260px;
+    font-size: 13px;
+    color: var(--text-main);
+    background-color: #ffffff;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+  }
+  .btn-upload {
+    padding: 10px 22px;
+    background-color: var(--text-main);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+    white-space: nowrap;
+  }
+  .btn-upload:hover:not(:disabled) {
+    background-color: #333333;
+  }
+  .btn-upload:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .upload-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .feedback-banner {
+    display: none;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .feedback-banner.is-visible {
+    display: flex;
+  }
+  .feedback-banner.is-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .feedback-banner.is-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+  }
+  .feedback-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+
+  .table-responsive {
+    overflow-x: auto;
+  }
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 720px;
+    text-align: left;
+  }
+  .admin-table th {
+    padding: 0 10px 12px 10px;
+    border-bottom: 1px solid var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .admin-table td {
+    padding: 14px 10px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 13px;
+    vertical-align: middle;
+  }
+  .admin-table tr:hover {
+    background-color: var(--hover-bg);
+  }
+
+  .media-thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: #f9fafb;
+    display: block;
+  }
+  .media-url-link {
+    color: var(--accent-blue);
+    text-decoration: underline;
+    word-break: break-all;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .media-url-link:hover {
+    color: var(--accent-blue-hover);
+  }
+  .btn-copy {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.2s ease;
+  }
+  .btn-copy:hover {
+    background-color: #f3f4f6;
+  }
+
+  .pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .page-link {
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .page-link:hover {
+    color: var(--text-main);
+  }
+  .page-disabled {
+    color: #d1d5db;
+  }
+  .page-info {
+    color: var(--text-muted);
+  }
+</style>
+
+<div class="dashboard-header">
+  <div class="header-title">
+    <h2>圖片管理</h2>
+    <p>上傳圖片至 S3 並檢視所有已上傳紀錄</p>
+  </div>
+</div>
+
+<div id="media-feedback" class="feedback-banner" role="alert">
+  <span id="media-feedback-text"></span>
+  <button type="button" id="media-feedback-close" class="feedback-close" title="關閉">×</button>
+</div>
+
+{% if request.user.is_superuser %}
+<div class="upload-card">
+  <form id="media-upload-form" class="upload-form">
+    {% csrf_token %}
+    <input
+      type="file"
+      id="media-file-input"
+      name="file"
+      accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+      class="upload-file-input"
+      required
+    />
+    <button type="submit" id="media-upload-btn" class="btn-upload">上傳圖片</button>
+  </form>
+  <p class="upload-hint">僅支援 PNG 與 JPG（JPEG）格式圖片，上傳後會自動記錄 S3 網址、上傳者與上傳日期。</p>
+</div>
+{% endif %}
+
+<div class="table-responsive">
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th style="width: 90px">預覽</th>
+        <th style="width: auto">S3 網址</th>
+        <th style="width: 180px">上傳者</th>
+        <th style="width: 160px">上傳日期</th>
+        <th style="width: 110px; text-align: right">複製</th>
+      </tr>
+    </thead>
+    <tbody id="media-table-body">
+      {% for item in images %}
+      <tr>
+        <td>
+          <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+            <img src="{{ item.url }}" alt="上傳圖片" class="media-thumb" />
+          </a>
+        </td>
+        <td>
+          <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="media-url-link">
+            {{ item.url }}
+          </a>
+        </td>
+        <td style="color: var(--text-main)">
+          {% if item.uploaded_by %}
+            {{ item.uploaded_by.email|default:item.uploaded_by.username }}
+          {% else %}
+            <span style="color: var(--text-muted)">-</span>
+          {% endif %}
+        </td>
+        <td style="color: var(--text-muted); white-space: nowrap;">
+          {{ item.created_at|date:"Y/m/d H:i" }}
+        </td>
+        <td style="text-align: right">
+          <button type="button" onclick="copyImageUrl('{{ item.url|escapejs }}')" class="btn-copy">
+            複製網址
+          </button>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5" style="text-align: center; padding: 48px 0; color: var(--text-muted);">
+          目前尚無已上傳的圖片紀錄。
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if is_paginated %}
+<div class="pagination">
+  {% if page_obj.has_previous %}
+  <a href="?page={{ page_obj.previous_page_number }}" class="page-link">← 上一頁</a>
+  {% else %}
+  <span class="page-disabled">← 上一頁</span>
+  {% endif %}
+
+  <span class="page-info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+
+  {% if page_obj.has_next %}
+  <a href="?page={{ page_obj.next_page_number }}" class="page-link">下一頁 →</a>
+  {% else %}
+  <span class="page-disabled">下一頁 →</span>
+  {% endif %}
+</div>
+{% endif %}
+
+<script>
+  const ALLOWED_EXTS = [".png", ".jpg", ".jpeg"];
+  const ALLOWED_TYPES = ["image/png", "image/jpeg"];
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === name + "=") {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function showMediaFeedback(message, isSuccess = true) {
+    const banner = document.getElementById("media-feedback");
+    const textEl = document.getElementById("media-feedback-text");
+    if (!banner || !textEl) return;
+
+    textEl.textContent = message;
+    banner.classList.remove("is-success", "is-error");
+    banner.classList.add("is-visible", isSuccess ? "is-success" : "is-error");
+  }
+
+  function validateImageFile(file) {
+    if (!file) return "請選擇要上傳的圖片檔案（限 PNG / JPG）。";
+    const lowerName = (file.name || "").toLowerCase();
+    const lowerType = (file.type || "").toLowerCase();
+    const validExt = ALLOWED_EXTS.some((ext) => lowerName.endsWith(ext));
+    const validType = ALLOWED_TYPES.includes(lowerType);
+    if (!validExt || !validType) {
+      return "僅接受 PNG 或 JPG 格式的圖片。";
+    }
+    return null;
+  }
+
+  async function copyImageUrl(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      showMediaFeedback("已複製圖片網址到剪貼簿。", true);
+    } catch (_) {
+      showMediaFeedback("無法自動複製，請手動複製網址。", false);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const closeBtn = document.getElementById("media-feedback-close");
+    const banner = document.getElementById("media-feedback");
+    if (closeBtn && banner) {
+      closeBtn.addEventListener("click", () => {
+        banner.classList.remove("is-visible");
+      });
+    }
+
+    const form = document.getElementById("media-upload-form");
+    const fileInput = document.getElementById("media-file-input");
+    const uploadBtn = document.getElementById("media-upload-btn");
+
+    if (form && fileInput && uploadBtn) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const file = fileInput.files && fileInput.files[0];
+        const errMsg = validateImageFile(file);
+        if (errMsg) {
+          showMediaFeedback(errMsg, false);
+          return;
+        }
+
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = "上傳中...";
+
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const response = await fetch("/api/internal/media/upload", {
+            method: "POST",
+            headers: {
+              "X-CSRFToken": getCookie("csrftoken") || "",
+            },
+            credentials: "same-origin",
+            body: formData,
+          });
+
+          const data = await response.json().catch(() => ({}));
+          if (response.ok) {
+            showMediaFeedback("圖片上傳成功，已更新列表。", true);
+            window.location.reload();
+          } else {
+            showMediaFeedback(data.detail || data.error || data.message || "上傳失敗。", false);
+          }
+        } catch (_) {
+          showMediaFeedback("網路連線異常，上傳失敗。", false);
+        } finally {
+          uploadBtn.disabled = false;
+          uploadBtn.textContent = "上傳圖片";
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

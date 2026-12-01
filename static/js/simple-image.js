@@ -67,13 +67,15 @@ class SimpleImage {
   constructor({ data, api, config }) {
     this.api = api;
     this.config = config || {};
+    const safeData = data || {};
     this.data = {
-      url: data.url || "",
-      caption: data.caption || "",
-      withBorder: data.withBorder !== undefined ? data.withBorder : false,
+      url: safeData.url || "",
+      caption: safeData.caption || "",
+      withBorder:
+        safeData.withBorder !== undefined ? safeData.withBorder : false,
       withBackground:
-        data.withBackground !== undefined ? data.withBackground : false,
-      stretched: data.stretched !== undefined ? data.stretched : false,
+        safeData.withBackground !== undefined ? safeData.withBackground : false,
+      stretched: safeData.stretched !== undefined ? safeData.stretched : false,
     };
 
     this.wrapper = undefined;
@@ -110,7 +112,10 @@ class SimpleImage {
 
     input.placeholder = this.config.placeholder || "Paste an image URL...";
     input.addEventListener("paste", (event) => {
-      this._createImage(event.clipboardData.getData("text"));
+      const pastedUrl = event.clipboardData.getData("text").trim();
+      if (pastedUrl) {
+        this._createImage(pastedUrl);
+      }
     });
 
     this.wrapper.appendChild(input);
@@ -142,26 +147,32 @@ class SimpleImage {
   /**
    * Extract data from the UI
    * @param {HTMLElement} blockContent — element returned by render method
-   * @return {SimpleImageData}
+   * @return {ImageToolData}
    */
   save(blockContent) {
-    const image = blockContent.querySelector("img");
-    const caption = blockContent.querySelector("[contenteditable]");
+    const image = blockContent ? blockContent.querySelector("img") : null;
+    const caption = blockContent
+      ? blockContent.querySelector("[contenteditable]")
+      : null;
 
     return Object.assign(this.data, {
-      url: image.src,
-      caption: caption.innerHTML || "",
+      url: image ? image.src : this.data.url || "",
+      caption: caption ? caption.innerHTML || "" : this.data.caption || "",
     });
   }
 
   /**
    * Skip empty blocks
    * @see {@link https://editorjs.io/saved-data-validation}
-   * @param {ImageToolConfig} savedData
+   * @param {ImageToolData} savedData
    * @return {boolean}
    */
   validate(savedData) {
-    if (!savedData.url.trim()) {
+    const url =
+      savedData && typeof savedData.url === "string"
+        ? savedData.url.trim()
+        : "";
+    if (!url) {
       return false;
     }
 
@@ -227,7 +238,7 @@ class SimpleImage {
   /**
    * Handle paste event
    * @see https://editorjs.io/tools-api#onpaste - API description
-   * @param {CustomEvent }event
+   * @param {CustomEvent} event
    */
   onPaste(event) {
     switch (event.type) {

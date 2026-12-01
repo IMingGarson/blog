@@ -1,6 +1,6 @@
 from django.db import transaction
 from rest_framework import viewsets, permissions
-from posts.models import Post
+from posts.models import Post, S3URL
 from users.models import User, SubscriptionPayment, SubscriptionPeriod, TransferReceipt
 from .serializers import PostSerializer
 from rest_framework import status
@@ -20,12 +20,20 @@ from django.core.cache import cache
 from types import SimpleNamespace
 from django.core.mail import send_mail
 from django.conf import settings
+from rest_framework.parsers import MultiPartParser, FormParser
+from users.services import upload_to_s3
+import os
 
 POST_CACHE_TTL = 60 * 60 * 72
 SUB_PERIOD_MAP = {
     SubscriptionPeriod.MONTHLY: 30,
     SubscriptionPeriod.YEARLY: 365,
 }
+POST_LIST_CACHE_KEY = "external:post_list:published"
+
+
+def post_detail_cache_key(post_id: int) -> str:
+    return f"external:post_detail:{post_id}"
 
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -344,6 +352,33 @@ class PostViewSet(viewsets.ModelViewSet):
         return Response({"status": "restored"})
 
 
+class InternalClearPostCacheAPIView(AdminRequiredMixin, APIView):
+    """B端後台：清除單一文章快取"""
+
+    permission_classes = [InternalAPICRUDPermission]
+
+    def post(self, request, pk):
+        post = get_object_or_404(Post, pk=pk)
+        cache.delete(post_detail_cache_key(post.id))
+        return Response(
+            {"message": f"已清除文章「{post.title}」的快取。"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class InternalClearAllPostCacheAPIView(AdminRequiredMixin, APIView):
+    """B端後台：清除全部文章列表快取"""
+
+    permission_classes = [InternalAPICRUDPermission]
+
+    def post(self, request):
+        cache.delete(POST_LIST_CACHE_KEY)
+        return Response(
+            {"message": "已清除全部文章列表快取。"},
+            status=status.HTTP_200_OK,
+        )
+
+
 class ExternalPostListView(EditorJSContentMixin, ListView):
     """C端前台首頁：文章列表 (SSR 渲染以利 SEO)"""
 
@@ -357,13 +392,10 @@ class ExternalPostListView(EditorJSContentMixin, ListView):
         return super().dispatch(*args, **kwargs)
 
     def get_queryset(self):
-        cache_key = "external:post_list:published"
-        cached_posts = cache.get(cache_key)
+        cached_posts = cache.get(POST_LIST_CACHE_KEY)
 
         if cached_posts is not None:
             return [self._build_post_namespace(item) for item in cached_posts]
-
-        print("LIST GET CACHED, THIS ONLY SHOWED ONCE PER POST")
 
         qs = (
             Post.objects.filter(is_published=True, deleted_at__isnull=True)
@@ -391,7 +423,7 @@ class ExternalPostListView(EditorJSContentMixin, ListView):
                 }
             )
 
-        cache.set(cache_key, serialized_posts, timeout=POST_CACHE_TTL)
+        cache.set(POST_LIST_CACHE_KEY, serialized_posts, timeout=POST_CACHE_TTL)
 
         return [self._build_post_namespace(item) for item in serialized_posts]
 
@@ -411,11 +443,10 @@ class ExternalPostDetailView(EditorJSContentMixin, DetailView):
 
     def get_object(self, queryset=None):
         post_id = self.kwargs.get(self.pk_url_kwarg)
-        cache_key = f"external:post_detail:{post_id}"
+        cache_key = post_detail_cache_key(post_id)
         cached_data = cache.get(cache_key)
 
         if cached_data is None:
-            print("SINGLE POST GET CACHED, THIS ONLY SHOWED ONCE")
             post = get_object_or_404(
                 Post.objects.filter(
                     is_published=True, deleted_at__isnull=True
@@ -583,3 +614,82 @@ class InternalSendPaymentReminderAPIView(AdminRequiredMixin, APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class InternalImageUploadAPIView(AdminRequiredMixin, APIView):
+    """B端後台：上傳 PNG / JPG 圖片至 S3 並寫入 S3URL"""
+
+    permission_classes = [InternalAPICRUDPermission]
+    parser_classes = [MultiPartParser, FormParser]
+    ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+    ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png"}
+    MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+
+    @transaction.atomic
+    def post(self, request):
+        uploaded_file = request.FILES.get("file") or request.FILES.get("image")
+        if not uploaded_file:
+            return Response(
+                {"error": "請選擇要上傳的圖片檔案（限 PNG / JPG）。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            ext = os.path.splitext(uploaded_file.name or "")[1].lower()
+            content_type = (uploaded_file.content_type or "").lower()
+
+            if (
+                ext not in self.ALLOWED_EXTENSIONS
+                or content_type not in self.ALLOWED_CONTENT_TYPES
+            ):
+                return Response(
+                    {"error": "僅支援 JPG 或 PNG 格式的圖片。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            normalized_ext = "png" if ext == ".png" else "jpg"
+
+            image_url = upload_to_s3(
+                file_obj=uploaded_file,
+                user_id=request.user.id,
+                ext=normalized_ext,
+                target_folder="posts",
+            )
+            record = S3URL.objects.create(
+                url=image_url,
+                uploaded_by=request.user,
+            )
+
+            uploader_name = (
+                getattr(record.uploaded_by, "email", None)
+                or getattr(record.uploaded_by, "username", "")
+                if record.uploaded_by
+                else ""
+            )
+
+            return Response(
+                {
+                    "id": record.id,
+                    "url": record.url,
+                    "uploaded_by": uploader_name,
+                    "created_at": record.created_at.isoformat(),
+                },
+                status=status.HTTP_201_CREATED,
+            )
+        except Exception as exc:
+            return Response(
+                {"error": f"上傳至 S3 失敗：{str(exc)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class InternalMediaListView(AdminRequiredMixin, ListView):
+    """B端後台：圖片管理列表"""
+
+    model = S3URL
+    template_name = "internal/media_list.html"
+    context_object_name = "images"
+    paginate_by = 20
+
+    def get_queryset(self):
+        return S3URL.objects.select_related("uploaded_by").order_by("-created_at")

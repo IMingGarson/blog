@@ -6,7 +6,12 @@ from .views import (
     ExternalPostDetailView,
     AdminUserActionAPIView,
     InternalSendPaymentReminderAPIView,
+    InternalClearPostCacheAPIView,
+    InternalClearAllPostCacheAPIView,
+    InternalImageUploadAPIView,
+    InternalMediaListView,
 )
+
 
 app_name = "posts"
 
@@ -37,6 +42,26 @@ urlpatterns = [
         "api/internal/send_reminder_email",
         InternalSendPaymentReminderAPIView.as_view(),
         name="send-reminder-email",
+    ),
+    path(
+        "api/internal/posts/<int:pk>/clear_cache",
+        InternalClearPostCacheAPIView.as_view(),
+        name="post-clear-cache",
+    ),
+    path(
+        "api/internal/posts/clear_all_cache",
+        InternalClearAllPostCacheAPIView.as_view(),
+        name="post-clear-all-cache",
+    ),
+    path(
+        "api/internal/media/upload",
+        InternalImageUploadAPIView.as_view(),
+        name="media-upload",
+    ),
+    path(
+        "internal/media",
+        InternalMediaListView.as_view(),
+        name="internal_media_list",
     ),
     path("api/internal/", include(router.urls)),
 ]

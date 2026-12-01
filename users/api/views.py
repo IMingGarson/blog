@@ -17,7 +17,7 @@ from .serializers import (
 from users.services import (
     send_sns_otp_sms,
     send_otp_email,
-    upload_transfer_receipt_to_s3,
+    upload_to_s3,
 )
 from django.shortcuts import redirect
 from rest_framework.permissions import IsAuthenticated
@@ -351,10 +351,11 @@ class UploadTransferReceiptAPIView(APIView):
 
             normalized_ext = "png" if ext == ".png" else "jpg"
 
-            image_url = upload_transfer_receipt_to_s3(
+            image_url = upload_to_s3(
                 file_obj=uploaded_file,
                 user_id=request.user.id,
                 ext=normalized_ext,
+                target_folder="transfer_receipts",
             )
 
             receipt = TransferReceipt.objects.create(

@@ -5,7 +5,9 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 32px;
+    margin-bottom: 24px;
+    gap: 16px;
+    flex-wrap: wrap;
   }
   .header-title h2 {
     font-size: 28px;
@@ -17,6 +19,12 @@
   .header-title p {
     font-size: 14px;
     color: var(--text-muted);
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
   }
   .btn-create {
     display: inline-block;
@@ -32,6 +40,59 @@
   .btn-create:hover {
     background-color: #333333;
   }
+  .btn-rebuild-all {
+    display: inline-block;
+    padding: 10px 20px;
+    background-color: #475569;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+  }
+  .btn-rebuild-all:hover:not(:disabled) {
+    background-color: #000;
+  }
+  .btn-rebuild-all:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .cache-feedback {
+    display: none;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cache-feedback.is-visible {
+    display: flex;
+  }
+  .cache-feedback.is-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .cache-feedback.is-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+  }
+  .cache-feedback-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+  }
 
   /* 表格樣式 */
   .table-responsive {
@@ -40,7 +101,7 @@
   .admin-table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 600px;
+    min-width: 680px;
     text-align: left;
   }
   .admin-table th {
@@ -116,6 +177,7 @@
     justify-content: flex-end;
     align-items: center;
     gap: 8px;
+    flex-wrap: nowrap;
   }
   .btn-action {
     display: inline-block;
@@ -126,34 +188,46 @@
     text-decoration: none;
     border: none;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+    white-space: nowrap;
+  }
+  .btn-action:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .btn-slate {
+    background-color: #475569;
+    color: white;
+  }
+  .btn-slate:hover:not(:disabled) {
+    background-color: #334155;
   }
   .btn-amber {
     background-color: #d97706;
     color: white;
   }
-  .btn-amber:hover {
+  .btn-amber:hover:not(:disabled) {
     background-color: #b45309;
   }
   .btn-green {
     background-color: #16a34a;
     color: white;
   }
-  .btn-green:hover {
+  .btn-green:hover:not(:disabled) {
     background-color: #15803d;
   }
   .btn-blue {
     background-color: #2563eb;
     color: white;
   }
-  .btn-blue:hover {
+  .btn-blue:hover:not(:disabled) {
     background-color: #1d4ed8;
   }
   .btn-red {
     background-color: #dc2626;
     color: white;
   }
-  .btn-red:hover {
+  .btn-red:hover:not(:disabled) {
     background-color: #b91c1c;
   }
 
@@ -198,8 +272,18 @@
   </div>
 
   {% if request.user.is_superuser %}
-  <a href="{% url 'internal_post_create' %}" class="btn-create"> 撰寫新文章 </a>
+  <div class="header-actions">
+    <button type="button" id="rebuild-all-cache-btn" onclick="rebuildAllCache(this)" class="btn-rebuild-all">
+      重建列表快取
+    </button>
+    <a href="{% url 'internal_post_create' %}" class="btn-create"> 撰寫新文章 </a>
+  </div>
   {% endif %}
+</div>
+
+<div id="cache-feedback" class="cache-feedback" role="alert">
+  <span id="cache-feedback-text"></span>
+  <button type="button" id="cache-feedback-close" class="cache-feedback-close" title="關閉">×</button>
 </div>
 
 <div class="table-responsive">
@@ -210,7 +294,7 @@
         <th style="width: 100px">狀態</th>
         <th style="width: 120px">閱讀權限</th>
         <th style="width: 120px">建立日期</th>
-        <th style="width: 220px; text-align: right">操作</th>
+        <th style="width: 280px; text-align: right">操作</th>
       </tr>
     </thead>
     <tbody>
@@ -240,7 +324,15 @@
         </td>
         <td>
           <div class="action-group">
-            {% if request.user.is_superuser %} {% if post.deleted_at %}
+            {% if request.user.is_superuser %}
+            <button
+              type="button"
+              onclick="rebuildPostCache({{ post.id }}, '{{ post.title|escapejs }}', this)"
+              class="btn-action btn-slate"
+            >
+              重建快取
+            </button>
+            {% if post.deleted_at %}
             <button
               onclick="restorePost({{ post.id }}, '{{ post.title|escapejs }}')"
               class="btn-action btn-amber"
@@ -329,6 +421,84 @@
       }
     }
     return cookieValue;
+  }
+
+  function showCacheFeedback(message, isSuccess = true) {
+    const banner = document.getElementById("cache-feedback");
+    const textEl = document.getElementById("cache-feedback-text");
+    if (!banner || !textEl) return;
+
+    textEl.textContent = message;
+    banner.classList.remove("is-success", "is-error");
+    banner.classList.add("is-visible", isSuccess ? "is-success" : "is-error");
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const closeBtn = document.getElementById("cache-feedback-close");
+    const banner = document.getElementById("cache-feedback");
+    if (closeBtn && banner) {
+      closeBtn.addEventListener("click", () => {
+        banner.classList.remove("is-visible");
+      });
+    }
+  });
+
+  async function rebuildPostCache(postId, postTitle, btnEl) {
+    const originalText = btnEl ? btnEl.textContent : "重建快取";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "清除中...";
+    }
+
+    try {
+      const response = await fetch(`/api/internal/posts/${postId}/clear_cache`, {
+        method: "POST",
+        headers: { "X-CSRFToken": getCookie("csrftoken") },
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok) {
+        showCacheFeedback(data.message || `已清除「${postTitle}」的單篇文章快取。`, true);
+      } else {
+        showCacheFeedback(data.detail || data.error || data.message || "清除單篇文章快取失敗。", false);
+      }
+    } catch (error) {
+      showCacheFeedback("網路連線發生錯誤，無法清除單篇文章快取。", false);
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
+    }
+  }
+
+  async function rebuildAllCache(btnEl) {
+    const originalText = btnEl ? btnEl.textContent : "重建全部";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "清除中...";
+    }
+
+    try {
+      const response = await fetch("/api/internal/posts/clear_all_cache", {
+        method: "POST",
+        headers: { "X-CSRFToken": getCookie("csrftoken") },
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok) {
+        showCacheFeedback(data.message || "已清除全部文章列表快取。", true);
+      } else {
+        showCacheFeedback(data.detail || data.error || data.message || "清除全部列表快取失敗。", false);
+      }
+    } catch (error) {
+      showCacheFeedback("網路連線發生錯誤，無法清除全部列表快取。", false);
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
+    }
   }
 
   async function deletePost(postId, postTitle) {

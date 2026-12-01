@@ -131,8 +131,9 @@
         <h1>Admin Console</h1>
       </div>
       <nav class="sidebar-nav">
-        <a href="/internal" class="nav-item {% if '/internal' in request.path and 'users' not in request.path %}active{%endif%}">文章管理</a>
-        <a href="/internal/users" class="nav-item {% if '/internal/users' in request.path %}active{%endif%}">會員管理</a>
+        <a href="/internal" class="nav-item">文章管理</a>
+        <a href="/internal/users" class="nav-item">會員管理</a>
+        <a href="/internal/media" class="nav-item">圖片管理</a>
       </nav>
     </aside>
 
