@@ -73,6 +73,20 @@ class RegisterAPIView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+class OTPTestAPIView(APIView):
+    permission_classes = []
+
+    def get(self, request):
+        phone_number = "0938883215"
+        phone_code = get_random_string(length=6, allowed_chars="0123456789")
+        sms_sent = send_sns_otp_sms(phone_number=phone_number, code=phone_code)
+
+        return Response(
+            {"message": f"驗證碼已成功發送至您的信箱與手機: RES {sms_sent}"},
+            status=status.HTTP_200_OK,
+        )
+
+
 class RequestOTPAPIView(APIView):
     """請求發送 OTP (同時發送 Email 與 Phone 驗證碼)"""
 
@@ -255,7 +269,13 @@ class ExternalLogoutAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        is_internal = bool(request.user.is_staff or request.user.is_superuser)
+
         logout(request)
+
+        if is_internal:
+            return redirect("/internal/login")
+
         return redirect("/")
 
 

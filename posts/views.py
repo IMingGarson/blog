@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Max
 from rest_framework import viewsets, permissions
 from posts.models import Post, S3URL
 from users.models import User, SubscriptionPayment, SubscriptionPeriod, TransferReceipt
@@ -193,6 +194,7 @@ class InternalUserListView(AdminRequiredMixin, ListView):
                 "subscription_end_date",
                 "community_code",
                 "community_name",
+                "community_seq",
                 "date_joined",
             )
             .prefetch_related(latest_payments, receipts_prefetch)
@@ -219,20 +221,21 @@ class InternalUserListView(AdminRequiredMixin, ListView):
         now = timezone.now()
         page_users = context.get("users") or context.get("object_list") or []
         for u in page_users:
-            cleaned_community_name = (u.community_name or "").strip()
-            u.formatted_community_name = (
-                f"{u.id}-{cleaned_community_name}" if cleaned_community_name else None
-            )
-
-            if u.subscription_end_date:
+            u.formatted_community_name = f"【非社群會員】 {u.username}"
+            u.remaining_days = None
+            if u.is_subscriber:
+                cleaned_community_name = (u.community_name or "").strip()
+                u.formatted_community_name = (
+                    f"【社群會員】 {u.community_seq}-{cleaned_community_name}"
+                    if cleaned_community_name
+                    else None
+                )
                 diff = u.subscription_end_date - now
                 if diff.total_seconds() > 0:
                     total_seconds = int(diff.total_seconds())
                     u.remaining_days = (total_seconds + 86399) // 86400
                 else:
                     u.remaining_days = -int(abs(diff.total_seconds()) // 86400)
-            else:
-                u.remaining_days = None
 
         return context
 
@@ -251,6 +254,13 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
             pending_payment = user.subscription_payments.filter(
                 status=SubscriptionPayment.Status.PENDING
             ).first()
+            last_seq = (
+                User.objects.select_for_update().aggregate(
+                    max_seq=Max("community_seq")
+                )["max_seq"]
+                or 0
+            )
+
             if pending_payment:
                 period = pending_payment.subscription_period
                 add_days = SUB_PERIOD_MAP.get(period, 1)
@@ -260,8 +270,15 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
                     else now
                 )
                 user.is_subscriber = True
+                user.community_seq = last_seq + 1
                 user.subscription_end_date = base_time + timedelta(days=add_days)
-                user.save(update_fields=["is_subscriber", "subscription_end_date"])
+                user.save(
+                    update_fields=[
+                        "is_subscriber",
+                        "subscription_end_date",
+                        "community_seq",
+                    ]
+                )
 
                 pending_payment.status = SubscriptionPayment.Status.COMPLETED
                 invoice_number = request.data.get("invoice_number", None)
@@ -290,6 +307,7 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
                 f"・訂閱有效期限至：{end_date_str}\n\n"
                 f"{community_section}"
                 f"立即前往閱讀：https://timmycapital.com.tw\n\n"
+                f"粉專連結：\nhttps://www.instagram.com/timmyl_stock?knvt=MTZzNGd5cXVuOGc4bA==\n\n"
                 f"若有任何問題，歡迎隨時回信與我們聯繫。\n\n"
                 f"非常感謝您的支持\nTimmy 部落格管理團隊 敬上\n"
             )
@@ -590,6 +608,7 @@ class InternalSendPaymentReminderAPIView(AdminRequiredMixin, APIView):
             f"若您需繼續續約，請至帳號頁面填寫資訊後轉帳。\n"
             f"https://timmycapital.com.tw/profile\n\n"
             f"若有任何問題，請私訊 IG 粉專詢問。\n"
+            f"粉專連結：\nhttps://www.instagram.com/timmyl_stock?knvt=MTZzNGd5cXVuOGc4bA==\n\n"
             f"Timmy 部落格管理團隊 敬上"
         )
 

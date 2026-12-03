@@ -225,7 +225,7 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
             while User.objects.filter(community_code=code).exists():
                 code = generate_community_promo_code()
             user.community_code = code
-            user.community_name = customer_community_name or None
+            user.community_name = customer_community_name
             user.save(update_fields=["community_code", "community_name"])
 
         return payment

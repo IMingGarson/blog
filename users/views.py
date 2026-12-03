@@ -13,6 +13,10 @@ class ExternalLoginRequiredMixin(LoginRequiredMixin):
     login_url = "/login"
 
 
+class ExternalDisclaimerView(TemplateView):
+    template_name = "external/disclaimer.html"
+
+
 class ExternalSignupView(TemplateView):
     """C端註冊頁面"""
 

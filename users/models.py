@@ -21,6 +21,7 @@ class User(AbstractUser):
     community_name = models.TextField(
         max_length=15, default=None, blank=True, null=True
     )
+    community_seq = models.PositiveIntegerField(default=None, null=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

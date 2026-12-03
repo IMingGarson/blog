@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>免責聲明與非投資顧問業務聲明 - Timmy Blog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        scroll-behavior: smooth;
+      }
+      .nav-link {
+        position: relative;
+      }
+      .nav-link::after {
+        content: "";
+        position: absolute;
+        width: 100%;
+        transform: scaleX(0);
+        height: 1px;
+        bottom: -2px;
+        left: 0;
+        background-color: currentColor;
+        transform-origin: bottom right;
+        transition: transform 0.25s ease-out;
+      }
+      .nav-link:hover::after {
+        transform: scaleX(1);
+        transform-origin: bottom left;
+      }
+    </style>
+  </head>
+  <body class="bg-white text-gray-900 min-h-screen flex flex-col selection:bg-gray-200">
+    <!-- 頂部導覽列：沿用 post_list.html 設計規範與 Django 模板標籤 -->
+    <header class="bg-white sticky top-0 z-50 border-b border-gray-100">
+      <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <a href="/" class="text-2xl font-black tracking-tighter">Timmy Blog.</a>
+        <nav class="flex items-center space-x-6 text-sm font-medium text-gray-600">
+          {% if request.user.is_authenticated %}
+          <span class="text-gray-400">嗨, {{ request.user.username }}</span>
+          {% if request.user.is_subscriber %}
+          <span class="text-yellow-600 text-xs font-bold flex items-center gap-1"><span class="text-base">★</span> Premium</span>
+          {% endif %}
+          <a href="/profile" class="nav-link hover:text-black transition-colors">我的帳號</a>
+          <form action="/api/users/logout" method="POST" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="nav-link hover:text-black transition-colors text-gray-500 cursor-pointer">登出</button>
+          </form>
+          {% else %}
+          <a href="/login" class="nav-link hover:text-black transition-colors text-gray-500">登入</a>
+          <a href="/signup" class="bg-black text-white px-5 py-2 rounded-full hover:bg-gray-800 transition-colors">開始閱讀</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    <!-- 主要內容區：沿用 1/4 側邊目錄 + 3/4 內文雙欄架構 -->
+    <main class="flex-grow max-w-6xl mx-auto px-6 py-12 w-full flex flex-col md:flex-row gap-16">
+      <!-- 左側目錄與平台資訊 -->
+      <aside class="w-full md:w-1/4">
+        <div class="sticky top-28">
+          <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6">條款目錄</h2>
+          <ul class="space-y-4 text-sm font-medium" id="toc-menu">
+            <li>
+              <a href="#section-1" class="toc-link block text-black transition-colors">一、平台定位與服務性質</a>
+            </li>
+            <li>
+              <a href="#section-2" class="toc-link block text-gray-400 hover:text-black transition-colors">二、非證券投資顧問業務聲明</a>
+            </li>
+            <li>
+              <a href="#section-3" class="toc-link block text-gray-400 hover:text-black transition-colors">三、投資風險與獨立決策責任</a>
+            </li>
+            <li>
+              <a href="#section-4" class="toc-link block text-gray-400 hover:text-black transition-colors">四、資料來源與正確性免責</a>
+            </li>
+            <li>
+              <a href="#section-5" class="toc-link block text-gray-400 hover:text-black transition-colors">五、利益衝突與持股揭露原則</a>
+            </li>
+            <li>
+              <a href="#section-6" class="toc-link block text-gray-400 hover:text-black transition-colors">六、智慧財產權與授權限制</a>
+            </li>
+          </ul>
+          <hr class="my-8 border-gray-100" />
+          <div class="space-y-3">
+            <p class="text-xs text-gray-400 leading-relaxed">
+              Timmy Blog 是一個極簡的深度內容平台。<br />
+              分享觀點，啟發思考。
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右側免責聲明與非投資顧問業務聲明內文 -->
+      <div class="w-full md:w-3/4">
+        <div class="border-b border-gray-100 pb-8 mb-10">
+          <div class="flex items-center gap-x-2 text-xs mb-3 text-gray-500">
+            <span class="font-medium text-gray-900">Timmy Blog 營運團隊</span>
+            <span>·</span>
+            <span>最後更新日期：2026 年 12 月</span>
+          </div>
+          <h1 class="text-3xl font-extrabold tracking-tight text-gray-900 mb-4">
+            免責聲明與非投資顧問業務聲明
+          </h1>
+          <p class="text-gray-500 leading-relaxed text-base">
+            歡迎使用 Timmy Blog（以下簡稱「本平台」）。為保障讀者權益並遵循中華民國《證券投資信託及顧問法》及相關金融法規，請於瀏覽、註冊或訂閱本平台任何財金研究報告與文章前，詳細閱讀並同意以下聲明條款。
+          </p>
+        </div>
+
+        <!-- 核心合規聲明摘要框 -->
+        <div class="bg-gray-50 border border-gray-100 rounded-xl p-6 mb-10">
+          <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">核心合規聲明</p>
+          <p class="text-sm text-gray-700 leading-relaxed font-medium">
+            本平台非金融監督管理委員會核准之證券投資顧問事業，所有發布之研究報告、數據整理及產業分析均屬「一般性財經資訊分享」，不提供任何個別有價證券之買賣建議、交易價位指導或目標價預測。讀者應獨立評估並自負投資盈虧之責。
+          </p>
+        </div>
+
+        <div class="space-y-10 text-gray-700 leading-relaxed">
+          <!-- 第一條 -->
+          <section id="section-1" class="scroll-mt-28 border-b border-gray-100 pb-10">
+            <h2 class="text-xl font-extrabold tracking-tight text-gray-900 mb-4">
+              一、平台定位與服務性質
+            </h2>
+            <p class="mb-3 text-base">
+              本平台（網址：<span class="text-gray-900 font-medium">https://www.timmycapital.com.tw</span>）為專注於財經知識與產業研究之數位內容出版平台。
+            </p>
+            <p class="text-base text-gray-600">
+              本平台所刊載之所有文章、圖表、專題研究報告及會員訂閱內容，皆僅限於總體經濟趨勢探討、產業結構剖析、公開財務報表數據整理及金融知識教學之一般性資訊彙整。
+            </p>
+          </section>
+
+          <!-- 第二條 -->
+          <section id="section-2" class="scroll-mt-28 border-b border-gray-100 pb-10">
+            <h2 class="text-xl font-extrabold tracking-tight text-gray-900 mb-4">
+              二、非證券投資顧問業務聲明
+            </h2>
+            <p class="mb-4 text-base">
+              本平台營運團隊及作者並非中華民國《證券投資信託及顧問法》所規範之證券投資顧問事業，亦未從事任何須經金融監督管理委員會特許之有價證券投資顧問業務。本平台在此明確聲明：
+            </p>
+            <ul class="space-y-3 text-base text-gray-600 list-disc pl-5">
+              <li>
+                <span class="text-gray-900 font-medium">不提供買賣建議：</span>本平台任何內容（包含免費公開文章與付費訂閱者限定文章）均不構成對任何特定股票、ETF、期貨、選擇權、債券、虛擬資產或其他金融商品之買進、賣出、持有或放空之要約、招攬或投資建議。
+              </li>
+              <li>
+                <span class="text-gray-900 font-medium">不提供價位與時機預測：</span>本平台絕不針對個別有價證券提供具體買賣價位、技術面支撐與壓力點位計算、進出場時機指導或未來目標價預測，亦不從事任何形式之全權委託代客操作業務。
+              </li>
+              <li>
+                <span class="text-gray-900 font-medium">訂閱費用性質說明：</span>若用戶選擇付費訂閱本平台會員服務，所支付之費用僅為閱覽一般性研究整理文章與使用平台數位內容服務之對價，並非取得個別投資諮詢或專屬投資顧問服務之報酬。
+              </li>
+            </ul>
+          </section>
+
+          <!-- 第三條 -->
+          <section id="section-3" class="scroll-mt-28 border-b border-gray-100 pb-10">
+            <h2 class="text-xl font-extrabold tracking-tight text-gray-900 mb-4">
+              三、投資風險與獨立決策責任
+            </h2>
+            <p class="mb-3 text-base text-gray-600">
+              金融市場具有高度波動性與不確定性，任何有價證券或金融商品之歷史績效，均不代表未來表現之保證。
+            </p>
+            <p class="text-base text-gray-600">
+              讀者在做出任何投資或財務決策前，應審慎評估自身之財務狀況、風險承受能力及投資目標，並自行獨立判斷或諮詢合法立案之專業金融顧問機構。讀者因參考本平台文章資訊而進行任何投資交易，其所生之一切損益與法律責任，均由讀者自行承擔，本平台及作者概不負責。
+            </p>
+          </section>
+
+          <!-- 第四條 -->
+          <section id="section-4" class="scroll-mt-28 border-b border-gray-100 pb-10">
+            <h2 class="text-xl font-extrabold tracking-tight text-gray-900 mb-4">
+              四、資料來源與正確性免責
+            </h2>
+            <p class="text-base text-gray-600">
+              本平台文章中所引用之數據、法說會簡報、公開資訊觀測站資料及統計資訊，均力求來源可靠與整理正確；惟受限於公開資訊揭露時間差或第三方資料庫更新延遲，本平台不對該等資訊之即時性、完整性或絕對精確性作任何明示或默示之擔保。若因資訊疏漏、誤植或市場環境變動導致內容與實際狀況有所差異，本平台不負任何損害賠償責任，並保留隨時修訂或下架文章之權利。
+            </p>
+          </section>
+
+          <!-- 第五條 -->
+          <section id="section-5" class="scroll-mt-28 border-b border-gray-100 pb-10">
+            <h2 class="text-xl font-extrabold tracking-tight text-gray-900 mb-4">
+              五、利益衝突與持股揭露原則
+            </h2>
+            <p class="text-base text-gray-600">
+              為維護研究報告之客觀性，本平台作者於撰寫涉及特定產業或公司之公開資料分析時，若作者本人或關係人於文章發布時持有該公司之有價證券，將於該篇文章末段主動揭露利益關係；惟該等揭露僅為資訊透明化原則之實踐，不代表作者鼓勵讀者進行買進或賣出操作。
+            </p>
+          </section>
+
+          <!-- 第六條 -->
+          <section id="section-6" class="scroll-mt-28 pb-4">
+            <h2 class="text-xl font-extrabold tracking-tight text-gray-900 mb-4">
+              六、智慧財產權與授權限制
+            </h2>
+            <p class="mb-4 text-base text-gray-600">
+              本平台刊載之所有文字、圖表、數據模型及版面設計，其著作權均歸屬 <span class="text-gray-900 font-medium">Timmy Blog</span> 或合法授權人所有。未經事前書面同意，禁止任何形式之轉載、重製、散布、公開傳輸或用於商業用途（包含但不限於付費社群轉貼或重製販售）。
+            </p>
+            <div class="text-sm text-gray-500 space-y-1 pt-2">
+              <p><span class="text-gray-900 font-medium">平台名稱：</span>Timmy Blog.</p>
+              <p><span class="text-gray-900 font-medium">官方網站：</span>https://www.timmycapital.com.tw</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- 頁尾：沿用 post_list.html 風格並補上免責聲明連結 -->
+    <footer class="bg-white border-t border-gray-100 py-8 text-center text-sm text-gray-400 mt-auto">
+      <div class="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <p>&copy; 2026 Timmy Blog. All rights reserved.</p>
+        <div class="flex items-center space-x-6 text-xs">
+          <a href="/disclaimer" class="hover:text-black transition-colors">免責聲明</a>
+          <a href="/" class="hover:text-black transition-colors">回到首頁</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 側邊目錄捲動高亮同步腳本 -->
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const sections = document.querySelectorAll("section[id]");
+        const tocLinks = document.querySelectorAll(".toc-link");
+
+        const updateActiveToc = () => {
+          let currentId = "";
+          sections.forEach((section) => {
+            const sectionTop = section.offsetTop - 140;
+            if (window.scrollY >= sectionTop) {
+              currentId = section.getAttribute("id");
+            }
+          });
+
+          if (!currentId && sections.length > 0) {
+            currentId = sections[0].getAttribute("id");
+          }
+
+          tocLinks.forEach((link) => {
+            if (link.getAttribute("href") === `#${currentId}`) {
+              link.classList.add("text-black");
+              link.classList.remove("text-gray-400");
+            } else {
+              link.classList.remove("text-black");
+              link.classList.add("text-gray-400");
+            }
+          });
+        };
+
+        window.addEventListener("scroll", updateActiveToc, { passive: true });
+        updateActiveToc();
+      });
+    </script>
+  </body>
+</html>

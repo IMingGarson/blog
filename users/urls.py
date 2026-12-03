@@ -1,5 +1,10 @@
 from django.urls import path
-from users.views import ExternalSignupView, ExternalLoginView, UserProfileView
+from users.views import (
+    ExternalSignupView,
+    ExternalLoginView,
+    UserProfileView,
+    ExternalDisclaimerView,
+)
 from users.api.views import (
     RegisterAPIView,
     RequestOTPAPIView,
@@ -9,6 +14,7 @@ from users.api.views import (
     InvoiceProfileAPIView,
     SubscriptionPaymentAPIView,
     UploadTransferReceiptAPIView,
+    # OTPTestAPIView,
 )
 
 app_name = "users"
@@ -17,6 +23,7 @@ urlpatterns = [
     path("signup", ExternalSignupView.as_view(), name="signup"),
     path("login", ExternalLoginView.as_view(), name="login"),
     path("profile", UserProfileView.as_view(), name="profile"),
+    path("disclaimer", ExternalDisclaimerView.as_view(), name="disclaimer"),
     path("api/users/register", RegisterAPIView.as_view(), name="api_register"),
     path("api/users/request-otp", RequestOTPAPIView.as_view(), name="api_request_otp"),
     path("api/users/verify-otp", VerifyOTPAPIView.as_view(), name="api_verify_otp"),
@@ -37,4 +44,5 @@ urlpatterns = [
         UploadTransferReceiptAPIView.as_view(),
         name="user-upload-transfer-record",
     ),
+    # path("api/users/sms_test", OTPTestAPIView.as_view(), name="test-sms"),
 ]

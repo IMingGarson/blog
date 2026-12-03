@@ -565,7 +565,7 @@
               全名：{% if resolved_fullname %}{{ resolved_fullname }}{% else %}<span style="color: var(--text-muted);">【未填寫】</span>{% endif %}
             </span>
             {% if user.formatted_community_name %}
-              <div class="payment-sub">社群名稱：{{ user.formatted_community_name }}</div>
+              <div class="payment-sub">{{ user.formatted_community_name }}</div>
             {% endif %}
             <span class="user-phone">{{ user.phone_number|default:"未提供門號" }}</span>
           </div>
