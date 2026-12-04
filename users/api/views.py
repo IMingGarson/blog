@@ -41,7 +41,7 @@ class RegisterThrottle(AnonRateThrottle):
     rate = "1/m"
 
     def parse_rate(self, rate):
-        return (1, 600)
+        return (1, 60)
 
 
 class ReceiptUploadThrottle(AnonRateThrottle):
@@ -59,7 +59,7 @@ class OTPRequestThrottle(AnonRateThrottle):
     rate = "1/m"
 
     def parse_rate(self, rate):
-        return (2, 600)
+        return (2, 60)
 
 
 class GoogleOAuthLoginAPIView(APIView):
