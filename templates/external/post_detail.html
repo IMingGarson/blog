@@ -58,57 +58,101 @@
 
       .article-body {
         font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-        font-size: 1.125rem;
-        line-height: 2;
+        font-size: 1rem;
+        line-height: 1.85;
         color: #242424;
+        overflow-wrap: anywhere;
       }
-      .article-body p { margin-bottom: 2em; white-space: pre-wrap; }
-      .article-body h2 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1.75rem; font-weight: 800; margin: 2.5em 0 1em; color: #111827; letter-spacing: -0.02em; }
-      .article-body h3 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1.5rem; font-weight: 800; margin: 2em 0 1em; color: #111827; }
-      .article-body ul { margin: 1.5em 0 2em 1.5em; list-style-type: disc; }
-      .article-body ol { margin: 1.5em 0 2em 1.5em; list-style-type: decimal; }
-      .article-body li { margin-bottom: 0.75em; }
-      .article-body blockquote { border-left: 4px solid #e5e7eb; padding-left: 16px; color: #6b7280; margin: 2em 0; }
-      .article-body figure { margin: 2.5em 0; }
+      @media (min-width: 640px) {
+        .article-body {
+          font-size: 1.0625rem;
+          line-height: 1.9;
+        }
+      }
+      @media (min-width: 1024px) {
+        .article-body {
+          font-size: 1.125rem;
+          line-height: 2;
+        }
+      }
+      .article-body p { margin-bottom: 1.6em; white-space: pre-wrap; }
+      @media (min-width: 1024px) {
+        .article-body p { margin-bottom: 2em; }
+      }
+      .article-body h2 {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 1.35rem;
+        font-weight: 800;
+        margin: 2em 0 0.85em;
+        color: #111827;
+        letter-spacing: -0.02em;
+      }
+      @media (min-width: 640px) {
+        .article-body h2 { font-size: 1.55rem; }
+      }
+      @media (min-width: 1024px) {
+        .article-body h2 { font-size: 1.75rem; margin: 2.5em 0 1em; }
+      }
+      .article-body h3 {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 1.15rem;
+        font-weight: 800;
+        margin: 1.75em 0 0.75em;
+        color: #111827;
+      }
+      @media (min-width: 640px) {
+        .article-body h3 { font-size: 1.3rem; }
+      }
+      @media (min-width: 1024px) {
+        .article-body h3 { font-size: 1.5rem; margin: 2em 0 1em; }
+      }
+      .article-body ul { margin: 1.25em 0 1.75em 1.25em; list-style-type: disc; }
+      .article-body ol { margin: 1.25em 0 1.75em 1.25em; list-style-type: decimal; }
+      .article-body li { margin-bottom: 0.65em; }
+      .article-body blockquote { border-left: 4px solid #e5e7eb; padding-left: 14px; color: #6b7280; margin: 1.75em 0; }
+      .article-body figure { margin: 2em 0; }
+      @media (min-width: 1024px) {
+        .article-body figure { margin: 2.5em 0; }
+      }
       .article-body img { width: 100%; height: auto; border-radius: 8px; display: block; }
-      .article-body figcaption { color: #6b7280; font-size: 0.9em; margin-top: 8px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .article-body figcaption { color: #6b7280; font-size: 0.85rem; margin-top: 8px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     </style>
   </head>
   <body class="bg-white text-gray-900 min-h-screen flex flex-col selection:bg-gray-200">
     <header class="bg-white sticky top-0 z-50 border-b border-gray-100">
-      <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-        <a href="/" class="text-2xl font-black tracking-tighter">Timmy Blog.</a>
-        <nav class="flex items-center space-x-6 text-sm font-medium text-gray-600">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
+        <a href="/" class="text-lg sm:text-xl lg:text-2xl font-black tracking-tighter whitespace-nowrap">Timmy Blog.</a>
+        <nav class="flex items-center space-x-3 sm:space-x-5 lg:space-x-6 text-xs sm:text-sm font-medium text-gray-600">
           {% if request.user.is_authenticated %}
-          <span class="text-gray-400">嗨, {{ request.user.username }}</span>
+          <span class="hidden sm:inline text-gray-400 whitespace-nowrap">嗨, {{ request.user.username }}</span>
           {% if request.user.is_subscriber %}
-          <span class="text-yellow-600 text-xs font-bold flex items-center gap-1"><span class="text-base">★</span> Premium</span>
+          <span class="text-yellow-600 text-xs font-bold flex items-center gap-1 whitespace-nowrap"><span class="text-sm sm:text-base">★</span> Premium</span>
           {% endif %}
-          <a href="/profile" class="nav-link hover:text-black transition-colors">我的帳號</a>
+          <a href="/profile" class="nav-link hover:text-black transition-colors whitespace-nowrap py-1">我的帳號</a>
           <form action="/api/users/logout" method="POST" class="inline">
             {% csrf_token %}
-            <button type="submit" class="nav-link hover:text-black transition-colors text-gray-500 cursor-pointer">登出</button>
+            <button type="submit" class="nav-link hover:text-black transition-colors text-gray-500 cursor-pointer whitespace-nowrap py-1">登出</button>
           </form>
           {% else %}
-          <a href="/login" class="nav-link hover:text-black transition-colors text-gray-500">登入</a>
-          <a href="/signup" class="bg-black text-white px-5 py-2 rounded-full hover:bg-gray-800 transition-colors">開始閱讀</a>
+          <a href="/login" class="nav-link hover:text-black transition-colors text-gray-500 whitespace-nowrap py-1">登入</a>
+          <a href="/signup" class="bg-black text-white px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full hover:bg-gray-800 transition-colors whitespace-nowrap">開始閱讀</a>
           {% endif %}
         </nav>
       </div>
     </header>
 
-    <main class="flex-grow max-w-3xl mx-auto px-6 py-16 w-full">
-      <header class="mb-12">
-        <h1 class="text-4xl md:text-5xl font-black tracking-tight leading-tight mb-8 text-gray-900">
+    <main class="flex-grow max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16 w-full">
+      <header class="mb-8 sm:mb-10 lg:mb-12">
+        <h1 class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-snug sm:leading-tight mb-5 sm:mb-7 lg:mb-8 text-gray-900 break-words">
           {{ post.title }}
         </h1>
-        <div class="flex items-center space-x-4 mb-8 pb-8 border-b border-gray-100">
-          <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 font-bold text-lg">
+        <div class="flex items-center space-x-3 sm:space-x-4 mb-6 sm:mb-8 pb-6 sm:pb-8 border-b border-gray-100">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 font-bold text-base sm:text-lg shrink-0">
             {{ post.author.username|make_list|first|upper }}
           </div>
-          <div class="flex flex-col justify-center">
-            <span class="font-medium text-gray-900">{{ post.author.username }}</span>
-            <div class="flex items-center gap-x-2 text-sm text-gray-500 mt-1">
+          <div class="flex flex-col justify-center min-w-0">
+            <span class="font-medium text-sm sm:text-base text-gray-900 truncate">{{ post.author.username }}</span>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
               <time datetime="{{ post.created_at|date:'Y-m-d' }}">{{ post.created_at|date:"Y年 n月 j日" }}</time>
               {% if post.visibility == 2 or post.visibility == '2' %}
               <span>·</span>
@@ -129,31 +173,31 @@
           <div id="article-content" class="article-body max-w-none"></div>
         {% else %}
           <!-- 無權限狀態：渲染後端截斷的純文字預覽 -->
-          <div class="article-body max-w-none relative overflow-hidden" style="max-height: 300px">
+          <div class="article-body max-w-none relative overflow-hidden max-h-[220px] sm:max-h-[260px] lg:max-h-[300px]">
             <p class="text-gray-500">{{ teaser_content }}</p>
-            <div class="absolute bottom-0 left-0 w-full h-48 bg-gradient-to-t from-white via-white/80 to-transparent"></div>
+            <div class="absolute bottom-0 left-0 w-full h-36 sm:h-44 lg:h-48 bg-gradient-to-t from-white via-white/80 to-transparent"></div>
           </div>
 
           <!-- 鎖定狀態 CTA 區塊 -->
-          <div class="mt-8 pt-12 border-t border-gray-100 text-center relative z-10">
+          <div class="mt-6 sm:mt-8 pt-8 sm:pt-10 lg:pt-12 border-t border-gray-100 text-center relative z-10">
             {% if post.visibility == 2 or post.visibility == '2' %}
-            <div class="mb-6 flex justify-center"><span class="text-yellow-400 text-5xl">★</span></div>
-            <h3 class="text-2xl font-black text-gray-900 mb-3 tracking-tight">本篇文章為訂閱會員專屬</h3>
-            <p class="text-gray-500 mb-8 max-w-md mx-auto leading-relaxed">升級成為 Premium 訂閱會員，即可解鎖這篇文章以及站內所有深度內容，並支持作者持續創作。</p>
+            <div class="mb-4 sm:mb-6 flex justify-center"><span class="text-yellow-400 text-4xl sm:text-5xl">★</span></div>
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-black text-gray-900 mb-2 sm:mb-3 tracking-tight">本篇文章為訂閱會員專屬</h3>
+            <p class="text-xs sm:text-sm lg:text-base text-gray-500 mb-6 sm:mb-8 max-w-md mx-auto leading-relaxed">升級成為 Premium 訂閱會員，即可解鎖這篇文章以及站內所有深度內容，並支持作者持續創作。</p>
             {% if request.user.is_authenticated %}
-            <a href="/profile" class="inline-block bg-black text-white font-medium px-8 py-3 rounded-full hover:bg-gray-800 transition-colors">前往訂閱升級</a>
+            <a href="/profile" class="inline-block bg-black text-white text-xs sm:text-sm lg:text-base font-medium px-6 sm:px-8 py-2.5 sm:py-3 rounded-full hover:bg-gray-800 transition-colors">前往訂閱升級</a>
             {% else %}
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a href="/signup" class="inline-block bg-black text-white font-medium px-8 py-3 rounded-full hover:bg-gray-800 transition-colors">註冊並訂閱</a>
-              <span class="text-sm text-gray-500">已經有帳號了？ <a href="/login" class="text-black underline underline-offset-4 hover:text-gray-600">立即登入</a></span>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+              <a href="/signup" class="w-full sm:w-auto inline-block bg-black text-white text-xs sm:text-sm lg:text-base font-medium px-6 sm:px-8 py-2.5 sm:py-3 rounded-full hover:bg-gray-800 transition-colors">註冊並訂閱</a>
+              <span class="text-xs sm:text-sm text-gray-500">已經有帳號了？ <a href="/login" class="text-black underline underline-offset-4 hover:text-gray-600">立即登入</a></span>
             </div>
             {% endif %} 
             {% elif post.visibility == 1 or post.visibility == '1' %}
-            <h3 class="text-2xl font-black text-gray-900 mb-3 tracking-tight">繼續閱讀完整內容</h3>
-            <p class="text-gray-500 mb-8 max-w-md mx-auto leading-relaxed">免費註冊會員，解鎖更多由作者為您準備的深度觀點與專屬文章。</p>
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a href="/signup" class="inline-block bg-black text-white font-medium px-8 py-3 rounded-full hover:bg-gray-800 transition-colors">免費註冊</a>
-              <span class="text-sm text-gray-500">已經有帳號了？ <a href="/login" class="text-black underline underline-offset-4 hover:text-gray-600">立即登入</a></span>
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-black text-gray-900 mb-2 sm:mb-3 tracking-tight">繼續閱讀完整內容</h3>
+            <p class="text-xs sm:text-sm lg:text-base text-gray-500 mb-6 sm:mb-8 max-w-md mx-auto leading-relaxed">免費註冊會員，解鎖更多由作者為您準備的深度觀點與專屬文章。</p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+              <a href="/signup" class="w-full sm:w-auto inline-block bg-black text-white text-xs sm:text-sm lg:text-base font-medium px-6 sm:px-8 py-2.5 sm:py-3 rounded-full hover:bg-gray-800 transition-colors">免費註冊</a>
+              <span class="text-xs sm:text-sm text-gray-500">已經有帳號了？ <a href="/login" class="text-black underline underline-offset-4 hover:text-gray-600">立即登入</a></span>
             </div>
             {% endif %}
           </div>
@@ -161,7 +205,7 @@
       </article>
     </main>
 
-    <footer class="bg-white border-t border-gray-100 py-8 text-center text-sm text-gray-400 mt-auto">
+    <footer class="bg-white border-t border-gray-100 py-6 sm:py-8 px-4 text-center text-xs sm:text-sm text-gray-400 mt-auto">
       <p>&copy; 2026 Timmy Blog. All rights reserved.</p>
     </footer>
 

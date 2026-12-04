@@ -80,3 +80,7 @@ class UserProfileView(ExternalLoginRequiredMixin, TemplateView):
 
 class ExternalResetPasswordView(TemplateView):
     template_name = "external/reset_pass.html"
+
+
+class ExternalReverifyOTPView(TemplateView):
+    template_name = "external/reverify_me.html"

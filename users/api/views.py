@@ -165,7 +165,7 @@ class GoogleOAuthLoginAPIView(APIView):
 
 class RegisterAPIView(APIView):
     permission_classes = []
-    throttle_classes = [RegisterThrottle]
+    # throttle_classes = [RegisterThrottle]
 
     @transaction.atomic
     def post(self, request):
@@ -204,7 +204,7 @@ class RequestOTPAPIView(APIView):
     """
 
     permission_classes = []
-    throttle_classes = [OTPRequestThrottle]
+    # throttle_classes = [OTPRequestThrottle]
 
     @transaction.atomic
     def post(self, request):
@@ -437,6 +437,160 @@ class VerifyOTPAPIView(APIView):
         )
 
 
+class ReverifyOTPAPIView(APIView):
+    """
+    重新驗證帳號：
+    驗證 Email 與手機 OTP 碼後更新 is_email_verified 與 is_phone_verified，
+    成功後不自動登入，由前端導回 /login 重新登入。
+    """
+
+    permission_classes = []
+
+    @transaction.atomic
+    def post(self, request):
+        email = (request.data.get("email") or "").strip().lower()
+        phone_number = (request.data.get("phone_number") or "").strip()
+        email_code = (request.data.get("email_code") or "").strip()
+        phone_code = (request.data.get("phone_code") or "").strip()
+
+        # 1. 輸入資料檢查環節
+        if not email:
+            return Response(
+                {"stage": "輸入資料環節", "error": "【輸入資料環節】請輸入 Email。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not phone_number or not re.match(r"^09\d{8}$", phone_number):
+            return Response(
+                {
+                    "stage": "輸入資料環節",
+                    "error": "【輸入資料環節】手機門號格式錯誤，請輸入 09 開頭的 10 碼數字。",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not phone_code or not re.match(r"^\d{6}$", phone_code):
+            return Response(
+                {
+                    "stage": "驗證碼輸入環節",
+                    "error": "【驗證碼輸入環節】請輸入 6 碼手機驗證碼。",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # 2. 帳號查詢與比對環節
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response(
+                {
+                    "stage": "帳號查詢環節",
+                    "error": "【帳號查詢環節】找不到此 Email 對應的帳號。",
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not user.is_google_oauth and user.phone_number != phone_number:
+            return Response(
+                {
+                    "stage": "帳號比對環節",
+                    "error": "【帳號比對環節】輸入的手機門號與該 Email 帳號資料不符。",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        skip_email_otp = bool(user.is_google_oauth or user.is_email_verified)
+        if not skip_email_otp and not re.match(r"^\d{6}$", email_code):
+            return Response(
+                {
+                    "stage": "驗證碼輸入環節",
+                    "error": "【驗證碼輸入環節】請輸入 6 碼 Email 驗證碼。",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        records_to_expire = []
+
+        # 3. Email 驗證碼比對環節
+        email_record = None
+        if not skip_email_otp:
+            email_record = (
+                VerificationCode.objects.filter(
+                    user=user,
+                    target_type="EMAIL",
+                    code=email_code,
+                    expires_at__gte=now,
+                )
+                .order_by("-created_at")
+                .first()
+            )
+            if not email_record:
+                return Response(
+                    {
+                        "stage": "Email 驗證碼比對環節",
+                        "error": "【Email 驗證碼比對環節】Email 驗證碼錯誤或已過期，請重新發送。",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            records_to_expire.append(email_record)
+
+        # 4. 手機驗證碼比對環節
+        phone_record = (
+            VerificationCode.objects.filter(
+                user=user,
+                target_type="PHONE",
+                code=phone_code,
+                expires_at__gte=now,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if not phone_record:
+            return Response(
+                {
+                    "stage": "手機驗證碼比對環節",
+                    "error": "【手機驗證碼比對環節】手機簡訊驗證碼錯誤或已過期，請重新發送。",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        records_to_expire.append(phone_record)
+
+        # 5. 帳號驗證狀態更新環節
+        try:
+            update_fields = []
+            if user.is_google_oauth and not user.phone_number:
+                user.phone_number = phone_number
+                update_fields.append("phone_number")
+            if not user.is_email_verified:
+                user.is_email_verified = True
+                update_fields.append("is_email_verified")
+            if not user.is_phone_verified:
+                user.is_phone_verified = True
+                update_fields.append("is_phone_verified")
+
+            if update_fields:
+                user.save(update_fields=update_fields)
+
+            for rec in records_to_expire:
+                rec.expires_at = now
+            VerificationCode.objects.bulk_update(records_to_expire, ["expires_at"])
+        except Exception as exc:
+            return Response(
+                {
+                    "stage": "資料庫更新環節",
+                    "error": f"【資料庫更新環節】更新驗證狀態失敗：{str(exc)}",
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {
+                "message": "帳號重新驗證完成（Email 與手機皆已驗證），請回到登入頁重新登入。",
+                "is_email_verified": user.is_email_verified,
+                "is_phone_verified": user.is_phone_verified,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class ExternalLoginAPIView(APIView):
     """C端使用者登入（帳密登入）"""
 
@@ -594,7 +748,7 @@ class UploadTransferReceiptAPIView(APIView):
     """使用者上傳轉帳截圖（僅限 jpg / png，每小時 1 張）"""
 
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ReceiptUploadThrottle]
+    # throttle_classes = [ReceiptUploadThrottle]
     parser_classes = [MultiPartParser, FormParser]
 
     ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
@@ -792,7 +946,7 @@ class RequestPasswordResetOTPAPIView(APIView):
     """發送重設密碼 6 碼驗證碼（10 分鐘過期）；Google OAuth 帳號直接提示改用 Google 登入"""
 
     permission_classes = []
-    throttle_classes = [OTPRequestThrottle]
+    # throttle_classes = [OTPRequestThrottle]
 
     @transaction.atomic
     def post(self, request):

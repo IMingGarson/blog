@@ -15,32 +15,91 @@
   </head>
   <body class="bg-white text-gray-900 min-h-screen flex flex-col selection:bg-gray-200">
     <header class="bg-white sticky top-0 z-50 border-b border-gray-100">
-      <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-        <a href="/" class="text-2xl font-black tracking-tighter">Timmy Blog.</a>
-        <nav class="flex items-center space-x-6 text-sm font-medium text-gray-600">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
+        <a href="/" class="text-lg sm:text-xl lg:text-2xl font-black tracking-tighter whitespace-nowrap">Timmy Blog.</a>
+        <nav class="flex items-center space-x-3 sm:space-x-5 lg:space-x-6 text-xs sm:text-sm font-medium text-gray-600">
           {% if request.user.is_authenticated %}
-          <span class="text-gray-400">嗨, {{ request.user.username }}</span>
+          <span class="hidden sm:inline text-gray-400 whitespace-nowrap">嗨, {{ request.user.username }}</span>
           {% if request.user.is_subscriber %}
-          <span class="text-yellow-600 text-xs font-bold flex items-center gap-1"><span class="text-base">★</span> Premium</span>
+          <span class="text-yellow-600 text-xs font-bold flex items-center gap-1 whitespace-nowrap"><span class="text-sm sm:text-base">★</span> Premium</span>
           {% endif %}
-          <a href="/profile" class="nav-link hover:text-black transition-colors">我的帳號</a>
+          <a href="/profile" class="nav-link hover:text-black transition-colors whitespace-nowrap py-1">我的帳號</a>
           <form action="/api/users/logout" method="POST" class="inline">
             {% csrf_token %}
-            <button type="submit" class="nav-link hover:text-black transition-colors text-gray-500 cursor-pointer">登出</button>
+            <button type="submit" class="nav-link hover:text-black transition-colors text-gray-500 cursor-pointer whitespace-nowrap py-1">登出</button>
           </form>
           {% else %}
-          <a href="/login" class="nav-link hover:text-black transition-colors text-gray-500">登入</a>
-          <a href="/signup" class="bg-black text-white px-5 py-2 rounded-full hover:bg-gray-800 transition-colors">開始閱讀</a>
+          <a href="/login" class="nav-link hover:text-black transition-colors text-gray-500 whitespace-nowrap py-1">登入</a>
+          <a href="/signup" class="bg-black text-white px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full hover:bg-gray-800 transition-colors whitespace-nowrap">開始閱讀</a>
           {% endif %}
         </nav>
       </div>
     </header>
 
-    <main class="flex-grow max-w-6xl mx-auto px-6 py-12 w-full flex flex-col md:flex-row gap-16">
-      <aside class="w-full md:w-1/4">
-        <div class="sticky top-28">
-          <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6">探索內容</h2>
-          <ul class="space-y-4 text-sm font-medium" id="filter-menu">
+    <main class="flex-grow max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-12 w-full flex flex-col md:flex-row gap-6 sm:gap-10 lg:gap-16">
+      <aside class="w-full md:w-1/4 shrink-0">
+        <!-- 手機版：探索內容 Hamburger 觸發列 -->
+        <div class="md:hidden border border-gray-200 rounded-2xl bg-gray-50/70">
+          <button
+            type="button"
+            id="explore-hamburger-btn"
+            aria-expanded="false"
+            aria-controls="explore-drawer"
+            class="w-full min-h-[44px] px-4 py-2.5 flex items-center justify-between text-left cursor-pointer"
+          >
+            <span class="flex items-center gap-2.5">
+              <svg
+                id="hamburger-icon-open"
+                class="w-4 h-4 text-gray-800"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+              <svg
+                id="hamburger-icon-close"
+                class="w-4 h-4 text-gray-800 hidden"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span class="text-xs font-bold uppercase tracking-wider text-gray-700">探索內容</span>
+              <span id="mobile-active-filter-label" class="text-xs font-medium text-gray-500">· 全部文章</span>
+            </span>
+            <span class="text-xs text-gray-400">選單</span>
+          </button>
+
+          <div id="explore-drawer" class="hidden px-4 pb-4 pt-2 border-t border-gray-200/80">
+            <ul class="space-y-1 text-sm font-medium" id="filter-menu-mobile">
+              <li>
+                <a href="#" data-filter="all" class="filter-btn min-h-[40px] px-2.5 py-2 rounded-lg flex items-center justify-between text-black bg-white transition-colors">全部文章</a>
+              </li>
+              <li>
+                <a href="#" data-filter="2" class="filter-btn min-h-[40px] px-2.5 py-2 rounded-lg flex items-center justify-between text-gray-500 hover:text-black transition-colors">
+                  <span class="flex items-center gap-2">訂閱者限定</span>
+                  <span class="text-yellow-400 text-sm leading-none">★</span>
+                </a>
+              </li>
+              <li>
+                <a href="/disclaimer" class="min-h-[40px] px-2.5 py-2 rounded-lg flex items-center justify-between text-gray-500 hover:text-black transition-colors">
+                  <span class="flex items-center gap-2">免責聲明</span>
+                </a>
+              </li>
+            </ul>
+            <hr class="my-3 border-gray-200/80" />
+            <p class="text-xs text-gray-500 leading-relaxed">Timmy Blog 是一個極簡的深度內容平台。分享觀點，啟發思考。</p>
+          </div>
+        </div>
+
+        <!-- 平板／桌機版：左側常駐探索選單 -->
+        <div class="hidden md:block sticky top-24 lg:top-28">
+          <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-5 lg:mb-6">探索內容</h2>
+          <ul class="space-y-3.5 lg:space-y-4 text-sm lg:text-[15px] font-medium" id="filter-menu">
             <li>
               <a href="#" data-filter="all" class="filter-btn flex items-center justify-between text-black transition-colors">全部文章</a>
             </li>
@@ -56,17 +115,17 @@
               </a>
             </li>
           </ul>
-          <hr class="my-8 border-gray-100" />
-          <p class="text-xs text-gray-400 leading-relaxed">Timmy Blog 是一個極簡的深度內容平台。<br />分享觀點，啟發思考。</p>
+          <hr class="my-6 lg:my-8 border-gray-100" />
+          <p class="text-xs lg:text-[13px] text-gray-400 leading-relaxed">Timmy Blog 是一個極簡的深度內容平台。<br />分享觀點，啟發思考。</p>
         </div>
       </aside>
 
-      <div class="w-full md:w-3/4">
+      <div class="w-full md:w-3/4 min-w-0">
         <div class="flex flex-col" id="post-container">
           {% for post in posts %}
-          <article class="post-item py-8 first:pt-0 group border-b border-gray-100 last:border-0" data-visibility="{{ post.visibility }}">
+          <article class="post-item py-6 sm:py-7 lg:py-8 first:pt-0 group border-b border-gray-100 last:border-0" data-visibility="{{ post.visibility }}">
             <a href="{% url 'posts:post_detail' post.pk %}" class="block">
-              <div class="flex items-center gap-x-2 text-xs mb-3 text-gray-500">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-2 sm:mb-3 text-gray-500">
                 <span class="font-medium text-gray-900">{{ post.author.username }}</span>
                 <span>·</span>
                 <time datetime="{{ post.created_at|date:'Y-m-d' }}">{{ post.created_at|date:"M j, Y" }}</time>
@@ -78,69 +137,94 @@
                 <span class="text-gray-400">Member Only</span>
                 {% endif %}
               </div>
-              <h2 class="text-2xl font-extrabold tracking-tight text-gray-900 mb-2 group-hover:text-gray-600 transition-colors line-clamp-2">
+              <h2 class="text-lg sm:text-xl lg:text-2xl font-extrabold tracking-tight text-gray-900 mb-2 group-hover:text-gray-600 transition-colors line-clamp-2">
                 {{ post.title }}
               </h2>
-              <p class="text-gray-500 leading-relaxed line-clamp-2 text-base font-serif">
+              <p class="text-gray-500 leading-relaxed line-clamp-2 text-sm sm:text-[15px] lg:text-base font-serif">
                 {{ post.content }}
               </p>
-              <div class="mt-4 flex items-center text-xs text-gray-400">
-                <span>閱讀更多 &rarr;</span>
+              <div class="mt-3 sm:mt-4 flex items-center text-xs text-gray-400">
+                <span>閱讀更多 →</span>
               </div>
             </a>
           </article>
           {% empty %}
-          <div class="text-center py-20">
-            <h3 class="text-xl font-bold text-gray-900 mb-2">目前尚無文章</h3>
-            <p class="text-gray-500">作者正在努力創作中，請稍後再回來看看。</p>
+          <div class="text-center py-14 sm:py-20">
+            <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-2">目前尚無文章</h3>
+            <p class="text-sm sm:text-base text-gray-500">作者正在努力創作中，請稍後再回來看看。</p>
           </div>
           {% endfor %}
 
-          <div id="no-results" class="hidden text-center py-20">
-            <h3 class="text-xl font-bold text-gray-900 mb-2">找不到相符的文章</h3>
-            <p class="text-gray-500">這個分類目前還沒有內容。</p>
+          <div id="no-results" class="hidden text-center py-14 sm:py-20">
+            <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-2">找不到相符的文章</h3>
+            <p class="text-sm sm:text-base text-gray-500">這個分類目前還沒有內容。</p>
           </div>
         </div>
 
         {% if is_paginated %}
-        <div class="flex justify-between items-center text-sm font-medium mt-8">
+        <div class="flex justify-between items-center text-xs sm:text-sm font-medium mt-6 sm:mt-8">
           {% if page_obj.has_previous %}
-          <a href="?page={{ page_obj.previous_page_number }}" class="text-gray-500 hover:text-black transition-colors">&larr; 上一頁</a>
+          <a href="?page={{ page_obj.previous_page_number }}" class="text-gray-500 hover:text-black transition-colors py-1">← 上一頁</a>
           {% else %}
-          <span class="text-gray-300">&larr; 上一頁</span>
+          <span class="text-gray-300 py-1">← 上一頁</span>
           {% endif %}
           <span class="text-gray-400">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
           {% if page_obj.has_next %}
-          <a href="?page={{ page_obj.next_page_number }}" class="text-gray-500 hover:text-black transition-colors">下一頁 &rarr;</a>
+          <a href="?page={{ page_obj.next_page_number }}" class="text-gray-500 hover:text-black transition-colors py-1">下一頁 →</a>
           {% else %}
-          <span class="text-gray-300">下一頁 &rarr;</span>
+          <span class="text-gray-300 py-1">下一頁 →</span>
           {% endif %}
         </div>
         {% endif %}
       </div>
     </main>
 
-    <footer class="bg-white border-t border-gray-100 py-8 text-center text-sm text-gray-400 mt-auto">
-      <p>&copy; 2026 Timmy Blog. All rights reserved.</p>
+    <footer class="bg-white border-t border-gray-100 py-6 sm:py-8 px-4 text-center text-xs sm:text-sm text-gray-400 mt-auto">
+      <p>© 2026 Timmy Blog. All rights reserved.</p>
     </footer>
 
     <script>
       document.addEventListener("DOMContentLoaded", () => {
+        const hamburgerBtn = document.getElementById("explore-hamburger-btn");
+        const exploreDrawer = document.getElementById("explore-drawer");
+        const iconOpen = document.getElementById("hamburger-icon-open");
+        const iconClose = document.getElementById("hamburger-icon-close");
+        const mobileFilterLabel = document.getElementById("mobile-active-filter-label");
+
         const filterBtns = document.querySelectorAll(".filter-btn");
         const posts = document.querySelectorAll(".post-item");
         const noResults = document.getElementById("no-results");
 
-        const applyFilter = (filterValue) => {
+        const setDrawerOpen = (isOpen) => {
+          if (!hamburgerBtn || !exploreDrawer) return;
+          hamburgerBtn.setAttribute("aria-expanded", String(isOpen));
+          exploreDrawer.classList.toggle("hidden", !isOpen);
+          if (iconOpen) iconOpen.classList.toggle("hidden", isOpen);
+          if (iconClose) iconClose.classList.toggle("hidden", !isOpen);
+        };
+
+        if (hamburgerBtn && exploreDrawer) {
+          hamburgerBtn.addEventListener("click", () => {
+            const nextState = hamburgerBtn.getAttribute("aria-expanded") !== "true";
+            setDrawerOpen(nextState);
+          });
+        }
+
+        const applyFilter = (filterValue, closeMobileDrawer = false) => {
           let visibleCount = 0;
           filterBtns.forEach((btn) => {
             if (btn.dataset.filter === filterValue) {
               btn.classList.add("text-black");
-              btn.classList.remove("text-gray-400");
+              btn.classList.remove("text-gray-400", "text-gray-500");
             } else {
               btn.classList.remove("text-black");
               btn.classList.add("text-gray-400");
             }
           });
+
+          if (mobileFilterLabel) {
+            mobileFilterLabel.textContent = filterValue === "2" ? "· 訂閱者限定" : "· 全部文章";
+          }
 
           posts.forEach((post) => {
             if (filterValue === "all" || post.dataset.visibility === filterValue) {
@@ -164,18 +248,23 @@
             newUrl.searchParams.set("filter", "subscriber");
           }
           window.history.replaceState({}, "", newUrl);
+
+          if (closeMobileDrawer) {
+            setDrawerOpen(false);
+          }
         };
 
         filterBtns.forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.preventDefault();
-            applyFilter(btn.dataset.filter);
+            const isMobileItem = Boolean(btn.closest("#filter-menu-mobile"));
+            applyFilter(btn.dataset.filter, isMobileItem);
           });
         });
 
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get("filter") === "subscriber") {
-          applyFilter("2"); 
+          applyFilter("2");
         }
       });
     </script>

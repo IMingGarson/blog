@@ -112,7 +112,7 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD", "your_password"),
         "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
         "PORT": os.environ.get("DB_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+        "CONN_MAX_AGE": 0,
     }
 }
 
@@ -225,6 +225,8 @@ if os.environ.get("DJANGO_ENV").upper() == "PRODUCTION":
         "timmycapital.com.tw",
         "www.timmycapital.com.tw",
         "43.213.228.94",
+        "172.31.29.43",
+        "ec2-43-213-228-94.ap-east-2.compute.amazonaws.com",
     ]
     CSRF_TRUSTED_ORIGINS = [
         "https://timmycapital.com.tw",

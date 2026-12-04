@@ -9,19 +9,47 @@
       body {
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       }
+      .nav-link {
+        position: relative;
+      }
+      .nav-link::after {
+        content: "";
+        position: absolute;
+        width: 100%;
+        transform: scaleX(0);
+        height: 1px;
+        bottom: -2px;
+        left: 0;
+        background-color: currentColor;
+        transform-origin: bottom right;
+        transition: transform 0.25s ease-out;
+      }
+      .nav-link:hover::after {
+        transform: scaleX(1);
+        transform-origin: bottom left;
+      }
     </style>
   </head>
-  <body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col">
-    <!-- 導覽列 -->
-    <header class="bg-white/85 backdrop-blur-md sticky top-0 z-50 border-b border-gray-100">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 md:px-8 h-14 sm:h-16 flex items-center justify-between">
-        <a href="/" class="text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap">Timmy Blog</a>
-        <nav class="flex items-center space-x-4 sm:space-x-6 text-sm font-medium text-gray-600">
-          <a href="/" class="hover:text-black transition-colors whitespace-nowrap">回首頁</a>
+  <body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col selection:bg-gray-200">
+    <!-- 導覽列（比照 post_list 設計規範） -->
+    <header class="bg-white sticky top-0 z-50 border-b border-gray-100">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
+        <a href="/" class="text-lg sm:text-xl lg:text-2xl font-black tracking-tighter whitespace-nowrap">Timmy Blog.</a>
+        <nav class="flex items-center space-x-3 sm:space-x-5 lg:space-x-6 text-xs sm:text-sm font-medium text-gray-600">
+          {% if request.user.is_authenticated %}
+          <span class="hidden sm:inline text-gray-400 whitespace-nowrap">嗨, {{ request.user.username }}</span>
+          {% if request.user.is_subscriber %}
+          <span class="text-yellow-600 text-xs font-bold flex items-center gap-1 whitespace-nowrap"><span class="text-sm sm:text-base">★</span> Premium</span>
+          {% endif %}
+          <a href="/" class="nav-link hover:text-black transition-colors whitespace-nowrap py-1">回首頁</a>
           <form action="/api/users/logout" method="POST" class="inline">
             {% csrf_token %}
-            <button type="submit" class="hover:text-black transition-colors text-gray-500 cursor-pointer whitespace-nowrap py-1">登出</button>
+            <button type="submit" class="nav-link hover:text-black transition-colors text-gray-500 cursor-pointer whitespace-nowrap py-1">登出</button>
           </form>
+          {% else %}
+          <a href="/login" class="nav-link hover:text-black transition-colors text-gray-500 whitespace-nowrap py-1">登入</a>
+          <a href="/signup" class="bg-black text-white px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full hover:bg-gray-800 transition-colors whitespace-nowrap">開始閱讀</a>
+          {% endif %}
         </nav>
       </div>
     </header>
@@ -178,9 +206,20 @@
 
               <!-- 選擇「訂閱社群」時顯示於全名下方 -->
               <div id="community-name-field">
-                <label for="customer_community_name" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">社群名稱</label>
-                <input type="text" id="customer_community_name" maxlength="15" placeholder="限 1～15 個中英文或數字（不可全形或特殊符號）" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
-                <p class="text-[11px] text-gray-500 mt-1">最多 15 個中英文數字，可大小寫組合；不可使用全形字元或特殊符號。</p>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="customer_community_name" class="block text-xs font-bold text-gray-500 uppercase tracking-wider">社群名稱</label>
+                  <label for="use_username_for_community" class="inline-flex items-center gap-1.5 text-xs text-gray-600 select-none cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="use_username_for_community"
+                      checked
+                      class="w-3.5 h-3.5 text-black border-gray-300 rounded focus:ring-black cursor-pointer"
+                    />
+                    <span>同使用者名稱</span>
+                  </label>
+                </div>
+                <input type="text" id="customer_community_name" maxlength="15" placeholder="限 1～15 個字元（可含空白與特殊符號，不可全形）" class="w-full min-h-[44px] px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black bg-white" />
+                <p class="text-[11px] text-gray-500 mt-1">限 1～15 個字元，可包含半形空白與特殊符號；不可使用全形字元。</p>
               </div>
 
               <div>
@@ -264,6 +303,8 @@
     </main>
 
     <script>
+      const DEFAULT_COMMUNITY_USERNAME = "{{ user.username|default:''|escapejs }}";
+
       const PRICE_TABLE = {
         community: {
           1: { amount: 1199, text: "1,199", periodLabel: "一個月", planLabel: "訂閱社群" },
@@ -275,9 +316,10 @@
         }
       };
 
+      // 允許一般字元、半形空白與半形特殊符號，排除全形字元（\uFF00-\uFFFF）與全形空白（\u3000）
       const PAYLOAD_CONSTRAINTS = {
         customerFullnameMaxLen: 255,
-        communityNameRegex: /^[\u4e00-\u9fffA-Za-z0-9]{1,15}$/,
+        communityNameRegex: /^(?![\u3000\uFF00-\uFFFF])[\x20-\x7E\u4E00-\u9FFF]{1,15}$/,
         accountLast5Regex: /^\d{5}$/,
         mobileBarcodeRegex: /^\/[0-9A-Z.+\-]{7}$/,
         companyNameMaxLen: 100,
@@ -336,11 +378,11 @@
         }
 
         if (payload.is_community) {
-          if (!payload.customer_community_name) {
+          if (!payload.customer_community_name || !payload.customer_community_name.trim()) {
             return "選擇訂閱社群時必須填寫社群名稱。";
           }
           if (!PAYLOAD_CONSTRAINTS.communityNameRegex.test(payload.customer_community_name)) {
-            return "社群名稱限 1～15 個中英文或數字，不可包含全形字元或特殊符號。";
+            return "社群名稱限 1～15 個字元，可含空白與特殊符號，但不可包含全形字元。";
           }
         }
 
@@ -385,6 +427,7 @@
         const tabCommunity = document.getElementById("tab-community");
         const tabArticle = document.getElementById("tab-article");
         const communityNameField = document.getElementById("community-name-field");
+        const useUsernameCheckbox = document.getElementById("use_username_for_community");
         const communityNameInput = document.getElementById("customer_community_name");
         const periodButtons = document.querySelectorAll(".period-btn");
         const highlightPeriod = document.getElementById("highlight-period");
@@ -406,6 +449,27 @@
         let previewObjectUrl = null;
         let uploadedReceiptUrl = null;
         let uploadedReceiptSignature = null;
+
+        function syncCommunityUsernameInput() {
+          if (!useUsernameCheckbox || !communityNameInput) return;
+          if (useUsernameCheckbox.checked) {
+            communityNameInput.value = DEFAULT_COMMUNITY_USERNAME.slice(0, 15);
+            communityNameInput.readOnly = true;
+            communityNameInput.classList.add("bg-gray-100", "text-gray-600");
+            communityNameInput.classList.remove("bg-white");
+          } else {
+            communityNameInput.readOnly = false;
+            communityNameInput.classList.remove("bg-gray-100", "text-gray-600");
+            communityNameInput.classList.add("bg-white");
+            communityNameInput.focus();
+          }
+        }
+
+        if (useUsernameCheckbox && communityNameInput) {
+          useUsernameCheckbox.checked = true;
+          syncCommunityUsernameInput();
+          useUsernameCheckbox.addEventListener("change", syncCommunityUsernameInput);
+        }
 
         const ACTIVE_TAB_CLASS = "min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl text-sm font-bold transition-all bg-black text-white shadow-sm cursor-pointer whitespace-nowrap";
         const INACTIVE_TAB_CLASS = "min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl text-sm font-bold transition-all text-gray-600 hover:text-gray-900 cursor-pointer whitespace-nowrap";
@@ -582,7 +646,7 @@
 
             const plan = getCurrentPlan();
             const communityName = isCommunity && communityNameInput
-              ? communityNameInput.value.trim()
+              ? communityNameInput.value
               : "";
 
             const payload = {

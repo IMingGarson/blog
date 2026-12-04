@@ -780,3 +780,80 @@ class InternalPasswordResetPageView(AdminRequiredMixin, TemplateView):
     """B端後台：修改密碼頁面（免 OTP 驗證，輸入目前密碼與新密碼即可修改）"""
 
     template_name = "internal/pass_reset.html"
+
+
+class InternalAdminUserPasswordResetPageView(AdminRequiredMixin, TemplateView):
+    """B端後台（Superuser 專屬）：指定會員 Email 直接重設密碼頁面"""
+
+    template_name = "internal/reset_user_pass.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not (request.user.is_authenticated and request.user.is_superuser):
+            return Response(
+                {"error": "僅限 Superuser 使用此功能。"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["user_accounts"] = (
+            User.objects.exclude(email="")
+            .order_by("email")
+            .values("id", "email", "username", "is_superuser", "is_staff")
+        )
+        return context
+
+
+class InternalAdminSetUserPasswordAPIView(AdminRequiredMixin, APIView):
+    """B端後台（Superuser 專屬）：依 Email 直接更新目標帳號密碼"""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        if not (request.user.is_authenticated and request.user.is_superuser):
+            return Response(
+                {"error": "僅限 Superuser 執行此操作。"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        target_email = (request.data.get("email") or "").strip().lower()
+        new_password = request.data.get("new_password") or ""
+
+        if not target_email:
+            return Response(
+                {"error": "請選擇或輸入目標帳號的 Email。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not new_password:
+            return Response(
+                {"error": "請輸入新密碼。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        target_user = User.objects.filter(email__iexact=target_email).first()
+        if not target_user:
+            return Response(
+                {"error": f"找不到 Email 為「{target_email}」的帳號。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            validate_password(new_password, user=target_user)
+        except DjangoValidationError as exc:
+            return Response(
+                {"error": "；".join(exc.messages)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        target_user.set_password(new_password)
+        target_user.save(update_fields=["password"])
+
+        if target_user.pk == request.user.pk:
+            update_session_auth_hash(request, request.user)
+
+        return Response(
+            {"message": f"已成功更新「{target_user.email}」的密碼。"},
+            status=status.HTTP_200_OK,
+        )

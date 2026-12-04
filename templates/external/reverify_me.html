@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>重新驗證帳號 - Timmy Blog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+      }
+    </style>
+  </head>
+  <body
+    class="bg-gray-50 flex items-center justify-center min-h-screen px-4 sm:px-6 lg:px-8 py-6 sm:py-10"
+  >
+    <div
+      class="bg-white p-5 sm:p-8 lg:p-10 rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 w-full max-w-md sm:max-w-lg lg:max-w-[460px] transition-all"
+    >
+      <div class="text-center mb-6 sm:mb-8">
+        <h1
+          class="text-xl sm:text-2xl lg:text-[28px] font-semibold text-gray-900 tracking-tight"
+        >
+          重新驗證帳號
+        </h1>
+        <p class="text-gray-500 mt-1.5 sm:mt-2 text-xs sm:text-sm lg:text-[15px]">
+          輸入 Email 與手機門號發送驗證碼，完成驗證後重新登入
+        </p>
+      </div>
+
+      <form id="reverify-form" class="space-y-4 sm:space-y-5">
+        <div>
+          <label class="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5"
+            >Email</label
+          >
+          <input
+            type="email"
+            id="reverify-email"
+            required
+            placeholder="name@example.com"
+            class="w-full min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5"
+            >手機門號（09 開頭 10 碼）</label
+          >
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              type="tel"
+              id="reverify-phone"
+              inputmode="numeric"
+              maxlength="10"
+              required
+              placeholder="0912345678"
+              class="flex-1 min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+            />
+            <button
+              type="button"
+              id="send-reverify-otp-btn"
+              class="min-h-[44px] sm:min-h-[48px] px-4 py-2.5 sm:py-3 rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-medium hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer"
+            >
+              發送驗證碼
+            </button>
+          </div>
+        </div>
+
+        <!-- 輸入 Email 與手機後，發送驗證碼並填寫驗證碼 -->
+        <div id="otp-inputs-section" class="space-y-4 hidden pt-1">
+          <div id="email-code-group">
+            <label class="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5"
+              >Email 驗證碼（6 碼）</label
+            >
+            <input
+              type="text"
+              id="reverify-email-code"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="請輸入 6 位數 Email 驗證碼"
+              class="w-full min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors tracking-widest"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5"
+              >手機簡訊驗證碼（6 碼）</label
+            >
+            <input
+              type="text"
+              id="reverify-phone-code"
+              inputmode="numeric"
+              maxlength="6"
+              required
+              placeholder="請輸入 6 位數手機驗證碼"
+              class="w-full min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors tracking-widest"
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="confirm-reverify-btn"
+            class="w-full min-h-[44px] sm:min-h-[48px] bg-black text-white rounded-xl py-2.5 sm:py-3 text-sm sm:text-base font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            確認重新驗證
+          </button>
+        </div>
+      </form>
+
+      <div
+        id="error-message"
+        class="text-red-500 text-xs sm:text-sm mt-4 text-center hidden break-words"
+      ></div>
+      <div
+        id="info-message"
+        class="text-emerald-600 text-xs sm:text-sm mt-4 text-center hidden break-words"
+      ></div>
+
+      <div class="text-center mt-6">
+        <a href="/login" class="text-xs sm:text-sm text-gray-600 hover:underline"
+          >返回登入頁</a
+        >
+      </div>
+    </div>
+
+    <!-- 驗證成功 Pop-up Modal -->
+    <div
+      id="success-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="success-modal-title"
+      class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4"
+    >
+      <div
+        class="bg-white rounded-2xl sm:rounded-3xl p-6 sm:p-8 w-full max-w-sm shadow-xl border border-gray-100 text-center"
+      >
+        <div
+          class="mx-auto mb-4 w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center"
+        >
+          <svg
+            class="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M5 13l4 4L19 7"
+            />
+          </svg>
+        </div>
+        <h2
+          id="success-modal-title"
+          class="text-lg sm:text-xl font-semibold text-gray-900"
+        >
+          驗證成功
+        </h2>
+        <p
+          id="success-modal-message"
+          class="text-gray-600 text-xs sm:text-sm mt-2 leading-relaxed break-words"
+        >
+          帳號重新驗證完成，請重新登入。
+        </p>
+        <button
+          type="button"
+          id="success-modal-confirm-btn"
+          class="mt-6 w-full min-h-[44px] bg-black text-white rounded-xl py-2.5 text-sm sm:text-base font-medium hover:bg-gray-800 transition-colors cursor-pointer"
+        >
+          確認
+        </button>
+      </div>
+    </div>
+
+    <script>
+      function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+          const cookies = document.cookie.split(";");
+          for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === name + "=") {
+              cookieValue = decodeURIComponent(
+                cookie.substring(name.length + 1),
+              );
+              break;
+            }
+          }
+        }
+        return cookieValue;
+      }
+
+      const csrftoken = getCookie("csrftoken");
+      const errorDiv = document.getElementById("error-message");
+      const infoDiv = document.getElementById("info-message");
+      const otpInputsSection = document.getElementById("otp-inputs-section");
+      const sendOtpBtn = document.getElementById("send-reverify-otp-btn");
+      const confirmBtn = document.getElementById("confirm-reverify-btn");
+      const successModal = document.getElementById("success-modal");
+      const successModalMessage = document.getElementById("success-modal-message");
+      const successModalConfirmBtn = document.getElementById("success-modal-confirm-btn");
+
+      function showError(msg) {
+        infoDiv.classList.add("hidden");
+        errorDiv.innerText = msg;
+        errorDiv.classList.remove("hidden");
+      }
+
+      function showInfo(msg) {
+        errorDiv.classList.add("hidden");
+        infoDiv.innerText = msg;
+        infoDiv.classList.remove("hidden");
+      }
+
+      function clearMessages() {
+        errorDiv.classList.add("hidden");
+        infoDiv.classList.add("hidden");
+      }
+
+      function showSuccessPopup(message) {
+        clearMessages();
+        successModalMessage.innerText =
+          message || "帳號重新驗證完成（Email 與手機皆已驗證），請重新登入。";
+        successModal.classList.remove("hidden");
+        successModalConfirmBtn.focus();
+      }
+
+      successModalConfirmBtn.addEventListener("click", () => {
+        window.location.href = "/login";
+      });
+
+      function extractApiError(data, fallbackStage, fallbackMessage) {
+        if (!data || typeof data !== "object") {
+          return `【${fallbackStage}】${fallbackMessage}`;
+        }
+        if (data.error) {
+          if (data.stage && !String(data.error).includes(data.stage)) {
+            return `【${data.stage}】${data.error}`;
+          }
+          return String(data.error);
+        }
+        const firstKey = Object.keys(data)[0];
+        if (firstKey) {
+          const val = Array.isArray(data[firstKey]) ? data[firstKey][0] : data[firstKey];
+          return `【${data.stage || fallbackStage} · ${firstKey}】${val}`;
+        }
+        return `【${fallbackStage}】${fallbackMessage}`;
+      }
+
+      // 1. 輸入 Email 與手機後呼叫 Request OTP API
+      sendOtpBtn.addEventListener("click", async () => {
+        clearMessages();
+        const email = document.getElementById("reverify-email").value.trim().toLowerCase();
+        const phoneNumber = document.getElementById("reverify-phone").value.trim();
+
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showError("【發送驗證碼環節】請先輸入正確的 Email。");
+          return;
+        }
+        if (!/^09\d{8}$/.test(phoneNumber)) {
+          showError("【發送驗證碼環節】請輸入 09 開頭的 10 碼手機門號。");
+          return;
+        }
+
+        sendOtpBtn.disabled = true;
+        sendOtpBtn.innerText = "發送中...";
+
+        try {
+          const res = await fetch("/api/users/request-otp", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrftoken,
+            },
+            body: JSON.stringify({
+              email,
+              phone_number: phoneNumber,
+            }),
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(extractApiError(data, "發送驗證碼環節", "發送驗證碼失敗。"));
+          }
+
+          otpInputsSection.classList.remove("hidden");
+          showInfo(
+            (data.message || "驗證碼已發送") + "，請在下方重新輸入驗證碼完成重新驗證。",
+          );
+        } catch (err) {
+          showError(err.message || "【發送驗證碼環節】網路或伺服器異常，請稍後再試。");
+        } finally {
+          sendOtpBtn.disabled = false;
+          sendOtpBtn.innerText = "發送驗證碼";
+        }
+      });
+
+      // 2. 重新輸入驗證碼後呼叫 Reverify OTP API 更新狀態，成功後跳出 Pop-up 點擊確認導回 /login
+      document.getElementById("reverify-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearMessages();
+
+        const email = document.getElementById("reverify-email").value.trim().toLowerCase();
+        const phoneNumber = document.getElementById("reverify-phone").value.trim();
+        const emailCode = document.getElementById("reverify-email-code").value.trim();
+        const phoneCode = document.getElementById("reverify-phone-code").value.trim();
+
+        if (otpInputsSection.classList.contains("hidden")) {
+          showError("【驗證碼輸入環節】請先點擊「發送驗證碼」取得驗證碼。");
+          return;
+        }
+
+        confirmBtn.disabled = true;
+        confirmBtn.innerText = "驗證更新中...";
+
+        try {
+          const res = await fetch("/api/users/reverify-otp", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrftoken,
+            },
+            body: JSON.stringify({
+              email,
+              phone_number: phoneNumber,
+              email_code: emailCode,
+              phone_code: phoneCode,
+            }),
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(extractApiError(data, "重新驗證更新環節", "驗證碼驗證或狀態更新失敗。"));
+          }
+
+          confirmBtn.innerText = "驗證完成";
+          showSuccessPopup(data.message);
+        } catch (err) {
+          showError(err.message || "【重新驗證更新環節】網路或伺服器異常，請稍後再試。");
+          confirmBtn.disabled = false;
+          confirmBtn.innerText = "確認重新驗證";
+        }
+      });
+    </script>
+  </body>
+</html>

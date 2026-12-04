@@ -5,6 +5,7 @@ from users.views import (
     UserProfileView,
     ExternalDisclaimerView,
     ExternalResetPasswordView,
+    ExternalReverifyOTPView,
 )
 from users.api.views import (
     RegisterAPIView,
@@ -21,6 +22,7 @@ from users.api.views import (
     RequestPasswordResetOTPAPIView,
     VerifyPasswordResetOTPAPIView,
     ConfirmPasswordResetAPIView,
+    ReverifyOTPAPIView,
     # OTPTestAPIView,
 )
 
@@ -32,6 +34,7 @@ urlpatterns = [
     path("profile", UserProfileView.as_view(), name="profile"),
     path("disclaimer", ExternalDisclaimerView.as_view(), name="disclaimer"),
     path("reset-password", ExternalResetPasswordView.as_view(), name="reset_password"),
+    path("reverify-me", ExternalReverifyOTPView.as_view(), name="re_verify"),
     path("api/users/register", RegisterAPIView.as_view(), name="api_register"),
     path("api/users/request-otp", RequestOTPAPIView.as_view(), name="api_request_otp"),
     path("api/users/verify-otp", VerifyOTPAPIView.as_view(), name="api_verify_otp"),
@@ -82,5 +85,6 @@ urlpatterns = [
         ConfirmPasswordResetAPIView.as_view(),
         name="api_confirm_password_reset",
     ),
+    path("api/users/reverify-otp", ReverifyOTPAPIView.as_view(), name="reverify_otp"),
     # path("api/users/sms_test", OTPTestAPIView.as_view(), name="test-sms"),
 ]

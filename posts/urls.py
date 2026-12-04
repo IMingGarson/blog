@@ -12,6 +12,8 @@ from .views import (
     InternalMediaListView,
     InternalChangePasswordAPIView,
     InternalPasswordResetPageView,
+    InternalAdminUserPasswordResetPageView,
+    InternalAdminSetUserPasswordAPIView,
 )
 
 
@@ -74,6 +76,16 @@ urlpatterns = [
         "internal/password-reset",
         InternalPasswordResetPageView.as_view(),
         name="internal_password_reset",
+    ),
+    path(
+        "internal/account-password-reset",
+        InternalAdminUserPasswordResetPageView.as_view(),
+        name="internal_account_password_reset",
+    ),
+    path(
+        "api/internal/admin/reset-user-password",
+        InternalAdminSetUserPasswordAPIView.as_view(),
+        name="internal_admin_reset_user_password",
     ),
     path("api/internal/", include(router.urls)),
 ]

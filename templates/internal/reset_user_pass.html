@@ -1,0 +1,258 @@
+{% extends 'internal/base.html' %} {% block content %}
+<style>
+  .admin-pw-wrap {
+    max-width: 480px;
+    margin: 12px auto;
+  }
+  .admin-pw-header {
+    margin-bottom: 24px;
+  }
+  .admin-pw-header h2 {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+  .admin-pw-header p {
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+  .admin-pw-group {
+    margin-bottom: 16px;
+  }
+  .admin-pw-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 6px;
+  }
+  .admin-pw-select,
+  .admin-pw-input {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: #f9fafb;
+    font-size: 14px;
+    color: var(--text-main);
+    outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .admin-pw-input {
+    padding-right: 42px;
+  }
+  .admin-pw-select:focus,
+  .admin-pw-input:focus {
+    border-color: var(--accent-blue);
+    background-color: #ffffff;
+  }
+  .admin-pw-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .admin-pw-eye-btn {
+    position: absolute;
+    right: 10px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+  }
+  .admin-pw-eye-btn:hover {
+    color: var(--text-main);
+  }
+  .admin-pw-submit-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--text-main);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+  }
+  .admin-pw-submit-btn:hover:not(:disabled) {
+    background-color: #333333;
+  }
+  .admin-pw-submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .admin-pw-alert {
+    display: none;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .admin-pw-alert.is-visible {
+    display: block;
+  }
+  .admin-pw-alert.is-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .admin-pw-alert.is-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+  }
+</style>
+
+<div class="admin-pw-wrap">
+  <div class="admin-pw-header">
+    <h2>帳號管理 · 重設使用者密碼</h2>
+    <p>選擇目標會員 Email 並直接輸入新密碼進行更新</p>
+  </div>
+
+  <form id="admin-reset-user-pass-form">
+    <div class="admin-pw-group">
+      <label class="admin-pw-label" for="target-user-email">選擇使用者 Email</label>
+      <select id="target-user-email" class="admin-pw-select" required>
+        <option value="">請選擇 Email</option>
+        {% for acc in user_accounts %}
+        <option value="{{ acc.email }}">
+          {{ acc.email }}{% if acc.username %} ({{ acc.username }}){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="admin-pw-group">
+      <label class="admin-pw-label" for="admin-new-password">新密碼</label>
+      <div class="admin-pw-input-wrap">
+        <input
+          type="password"
+          id="admin-new-password"
+          class="admin-pw-input"
+          minlength="8"
+          required
+          placeholder="請輸入新密碼"
+          autocomplete="new-password"
+        />
+        <button
+          type="button"
+          class="admin-pw-eye-btn"
+          data-target="admin-new-password"
+          aria-label="切換顯示新密碼"
+        >
+          <svg
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button type="submit" id="admin-reset-submit-btn" class="admin-pw-submit-btn">
+      更新密碼
+    </button>
+  </form>
+
+  <div id="admin-pw-feedback" class="admin-pw-alert" role="alert"></div>
+</div>
+
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === name + "=") {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function showAdminPwFeedback(message, isSuccess) {
+    const el = document.getElementById("admin-pw-feedback");
+    el.textContent = message;
+    el.classList.remove("is-success", "is-error");
+    el.classList.add("is-visible", isSuccess ? "is-success" : "is-error");
+  }
+
+  document.querySelectorAll(".admin-pw-eye-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById(btn.getAttribute("data-target"));
+      if (!input) return;
+      input.type = input.type === "password" ? "text" : "password";
+    });
+  });
+
+  document
+    .getElementById("admin-reset-user-pass-form")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const email = document.getElementById("target-user-email").value.trim();
+      const newPassword = document.getElementById("admin-new-password").value;
+
+      if (!email) {
+        showAdminPwFeedback("請選擇要修改密碼的使用者 Email。", false);
+        return;
+      }
+
+      const btn = document.getElementById("admin-reset-submit-btn");
+      btn.disabled = true;
+      btn.textContent = "更新中...";
+
+      try {
+        const res = await fetch("/api/internal/admin/reset-user-password", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken"),
+          },
+          body: JSON.stringify({
+            email,
+            new_password: newPassword,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.detail || "更新密碼失敗。");
+        }
+
+        document.getElementById("admin-new-password").value = "";
+        document.getElementById("admin-new-password").type = "password";
+        showAdminPwFeedback(data.message || "密碼已更新。", true);
+      } catch (err) {
+        showAdminPwFeedback(err.message || "更新密碼失敗。", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "更新密碼";
+      }
+    });
+</script>
+{% endblock %}

@@ -31,11 +31,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         """業務與資安防護：限定網域，並明確阻擋重複註冊"""
-        domain = value.split("@")[-1].lower()
-        if domain not in ["gmail.com", "hotmail.com"]:
+        email_list = value.split("@")
+        account = email_list[0]
+        domain = email_list[-1].lower()
+        if not account or domain not in ["gmail.com", "hotmail.com"]:
             raise serializers.ValidationError("目前僅開放 Gmail 與 Hotmail 信箱註冊。")
 
-        if User.objects.filter(email=value).exists():
+        if User.objects.filter(email=f"{account}@{domain}").exists():
             raise serializers.ValidationError("此信箱已被註冊。")
 
         return value
@@ -93,7 +95,9 @@ class OTPVerificationSerializer(serializers.Serializer):
         return attrs
 
 
-COMMUNITY_NAME_REGEX = re.compile(r"^[\u4e00-\u9fffA-Za-z0-9]{1,15}$")
+COMMUNITY_NAME_REGEX = re.compile(
+    r"^(?![\u3000\uff00-\uffff])[\x20-\x7e\u4e00-\u9fff]{1,15}$"
+)
 ALLOWED_AMOUNTS = {
     (True, SubscriptionPeriod.MONTHLY): 1199,
     (True, SubscriptionPeriod.YEARLY): 13999,
@@ -142,14 +146,13 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
             return ""
         if not isinstance(value, str):
             raise serializers.ValidationError("社群名稱格式錯誤。")
-        cleaned = value.strip()
-        if not cleaned:
-            return ""
-        if not COMMUNITY_NAME_REGEX.match(cleaned):
+        if not value.strip():
+            raise serializers.ValidationError("選擇訂閱社群時必須填寫社群名稱。")
+        if not COMMUNITY_NAME_REGEX.match(value):
             raise serializers.ValidationError(
-                "社群名稱限 1～15 個中英文或數字，不可包含全形字元、空白或特殊符號。"
+                "社群名稱限 1～15 個字元，可含空白與特殊符號，但不可包含全形字元。"
             )
-        return cleaned
+        return value
 
     def validate_account_last_5(self, value):
         cleaned = value.strip() if isinstance(value, str) else ""
