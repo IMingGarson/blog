@@ -282,7 +282,7 @@
 
         if (oauthError) {
           switchToLoginStep({ keepMessage: true });
-          showError("Google 登入未完成，請重新嘗試。");
+          showError(`Google 登入失敗（${oauthError}}，請重新嘗試。`);
           return;
         }
 
