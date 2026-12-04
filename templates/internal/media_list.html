@@ -119,6 +119,20 @@
     text-transform: uppercase;
     letter-spacing: 0.8px;
   }
+  .th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s ease;
+  }
+  .th-sortable:hover {
+    color: var(--text-main);
+  }
+  .sort-indicator {
+    display: inline-block;
+    margin-left: 4px;
+    font-size: 11px;
+    color: var(--text-main);
+  }
   .admin-table td {
     padding: 14px 10px;
     border-bottom: 1px solid var(--border-color);
@@ -226,13 +240,20 @@
         <th style="width: 90px">預覽</th>
         <th style="width: auto">S3 網址</th>
         <th style="width: 180px">上傳者</th>
-        <th style="width: 160px">上傳日期</th>
+        <th
+          id="sort-created-at-th"
+          class="th-sortable"
+          style="width: 160px"
+          title="點擊切換上傳日期排序（近到遠 / 遠到近）"
+        >
+          上傳日期<span id="sort-created-at-icon" class="sort-indicator">↓</span>
+        </th>
         <th style="width: 110px; text-align: right">複製</th>
       </tr>
     </thead>
     <tbody id="media-table-body">
       {% for item in images %}
-      <tr>
+      <tr data-created-at="{{ item.created_at|date:'U' }}">
         <td>
           <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
             <img src="{{ item.url }}" alt="上傳圖片" class="media-thumb" />
@@ -344,6 +365,30 @@
     if (closeBtn && banner) {
       closeBtn.addEventListener("click", () => {
         banner.classList.remove("is-visible");
+      });
+    }
+
+    // 上傳日期排序（初始狀態已由後端依近到遠排列，第一次點擊切換為遠到近，再點切回近到遠）
+    const sortTh = document.getElementById("sort-created-at-th");
+    const sortIcon = document.getElementById("sort-created-at-icon");
+    const tableBody = document.getElementById("media-table-body");
+    let sortDirection = "desc"; // "desc" = 近到遠, "asc" = 遠到近
+
+    if (sortTh && sortIcon && tableBody) {
+      sortTh.addEventListener("click", () => {
+        const rows = Array.from(tableBody.querySelectorAll("tr[data-created-at]"));
+        if (rows.length <= 1) return;
+
+        sortDirection = sortDirection === "desc" ? "asc" : "desc";
+        sortIcon.textContent = sortDirection === "desc" ? "↓" : "↑";
+
+        rows.sort((a, b) => {
+          const timeA = Number(a.dataset.createdAt || 0);
+          const timeB = Number(b.dataset.createdAt || 0);
+          return sortDirection === "desc" ? timeB - timeA : timeA - timeB;
+        });
+
+        rows.forEach((row) => tableBody.appendChild(row));
       });
     }
 

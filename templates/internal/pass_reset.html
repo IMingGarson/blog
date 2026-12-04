@@ -1,0 +1,325 @@
+{% extends 'internal/base.html' %} {% block content %}
+<style>
+  .pw-page-wrap {
+    max-width: 460px;
+    margin: 12px auto;
+  }
+  .pw-header {
+    margin-bottom: 24px;
+  }
+  .pw-header h2 {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+  .pw-header p {
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+  .pw-form-group {
+    margin-bottom: 16px;
+  }
+  .pw-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 6px;
+  }
+  .pw-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .pw-input {
+    width: 100%;
+    padding: 11px 42px 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: #f9fafb;
+    font-size: 14px;
+    color: var(--text-main);
+    outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .pw-input:focus {
+    border-color: var(--accent-blue);
+    background-color: #ffffff;
+  }
+  .pw-eye-btn {
+    position: absolute;
+    right: 10px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+  }
+  .pw-eye-btn:hover {
+    color: var(--text-main);
+  }
+  .pw-submit-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--text-main);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+  }
+  .pw-submit-btn:hover:not(:disabled) {
+    background-color: #333333;
+  }
+  .pw-submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .pw-alert {
+    display: none;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pw-alert.is-visible {
+    display: block;
+  }
+  .pw-alert.is-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+  .pw-alert.is-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+  }
+</style>
+
+<div class="pw-page-wrap">
+  <div class="pw-header">
+    <h2>修改密碼</h2>
+    <p>帳號：{{ request.user.email|default:request.user.username }}</p>
+  </div>
+
+  <form id="pass-reset-form">
+    <div class="pw-form-group">
+      <label class="pw-label" for="current-password">目前密碼</label>
+      <div class="pw-input-wrap">
+        <input
+          type="password"
+          id="current-password"
+          class="pw-input"
+          required
+          autocomplete="current-password"
+        />
+        <button
+          type="button"
+          class="pw-eye-btn"
+          data-target="current-password"
+          aria-label="切換顯示目前密碼"
+        >
+          <svg
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="pw-form-group">
+      <label class="pw-label" for="new-password">新密碼</label>
+      <div class="pw-input-wrap">
+        <input
+          type="password"
+          id="new-password"
+          class="pw-input"
+          minlength="8"
+          required
+          placeholder="至少 8 個字元"
+          autocomplete="new-password"
+        />
+        <button
+          type="button"
+          class="pw-eye-btn"
+          data-target="new-password"
+          aria-label="切換顯示新密碼"
+        >
+          <svg
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="pw-form-group">
+      <label class="pw-label" for="confirm-password">確認新密碼</label>
+      <div class="pw-input-wrap">
+        <input
+          type="password"
+          id="confirm-password"
+          class="pw-input"
+          minlength="8"
+          required
+          placeholder="請再次輸入新密碼"
+          autocomplete="new-password"
+        />
+        <button
+          type="button"
+          class="pw-eye-btn"
+          data-target="confirm-password"
+          aria-label="切換顯示確認新密碼"
+        >
+          <svg
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button type="submit" id="submit-pw-btn" class="pw-submit-btn">
+      確認修改密碼
+    </button>
+  </form>
+
+  <div id="pw-feedback" class="pw-alert" role="alert"></div>
+</div>
+
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === name + "=") {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function showPwFeedback(message, isSuccess) {
+    const el = document.getElementById("pw-feedback");
+    el.textContent = message;
+    el.classList.remove("is-success", "is-error");
+    el.classList.add("is-visible", isSuccess ? "is-success" : "is-error");
+  }
+
+  document.querySelectorAll(".pw-eye-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById(btn.getAttribute("data-target"));
+      if (!input) return;
+      input.type = input.type === "password" ? "text" : "password";
+    });
+  });
+
+  document
+    .getElementById("pass-reset-form")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const currentPassword = document.getElementById("current-password").value;
+      const newPassword = document.getElementById("new-password").value;
+      const confirmPassword = document.getElementById("confirm-password").value;
+
+      if (newPassword !== confirmPassword) {
+        showPwFeedback("兩次輸入的新密碼不一致。", false);
+        return;
+      }
+
+      const btn = document.getElementById("submit-pw-btn");
+      btn.disabled = true;
+      btn.textContent = "儲存中...";
+
+      try {
+        const res = await fetch("/api/internal/change-password", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken"),
+          },
+          body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+            confirm_password: confirmPassword,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.detail || "修改密碼失敗。");
+        }
+
+        e.target.reset();
+        e.target.querySelectorAll("input").forEach((inp) => {
+          inp.type = "password";
+        });
+        showPwFeedback(data.message || "密碼修改成功。", true);
+      } catch (err) {
+        showPwFeedback(err.message || "修改密碼失敗。", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "確認修改密碼";
+      }
+    });
+</script>
+{% endblock %}

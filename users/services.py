@@ -91,9 +91,13 @@ def send_sns_otp_sms(phone_number: str, code: str) -> bool:
         return False
 
 
-def send_otp_email(email_address: str, code: str) -> bool:
+def send_otp_email(email_address: str, code: str, t: str = "SIGNUP") -> bool:
     """使用 Django 內建 SMTP 發送 Email OTP 驗證碼"""
-    subject = "【Timmy 部落格】註冊驗證碼"
+    subject = (
+        "【Timmy 部落格】註冊驗證碼"
+        if t == "SIGNUP"
+        else "【Timmy 部落格】重設密碼驗證碼"
+    )
     message = (
         f"歡迎加入 Timmy 部落格！\n\n"
         f"您的 Email 驗證碼為：{code}\n\n"

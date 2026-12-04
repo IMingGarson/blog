@@ -2,6 +2,7 @@ from django.views.generic import TemplateView
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect
 from .models import SubscriptionPayment
+from django.conf import settings
 
 
 class ExternalLoginRequiredMixin(LoginRequiredMixin):
@@ -36,6 +37,14 @@ class ExternalLoginView(TemplateView):
             return redirect("/")
         return super().dispatch(request, *args, **kwargs)
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["google_oauth_client_id"] = settings.GOOGLE_OAUTH_CLIENT_ID
+        context["pending_oauth_email"] = self.request.session.get(
+            "pending_oauth_email", ""
+        )
+        return context
+
 
 class UserProfileView(ExternalLoginRequiredMixin, TemplateView):
     """
@@ -67,3 +76,7 @@ class UserProfileView(ExternalLoginRequiredMixin, TemplateView):
             )
 
         return context
+
+
+class ExternalResetPasswordView(TemplateView):
+    template_name = "external/reset_pass.html"

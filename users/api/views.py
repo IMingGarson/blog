@@ -13,6 +13,9 @@ from .serializers import (
     OTPVerificationSerializer,
     UserInvoiceProfileSerializer,
     SubscriptionPaymentSerializer,
+    ConfirmPasswordResetSerializer,
+    VerifyPasswordResetOTPSerializer,
+    RequestPasswordResetOTPSerializer,
 )
 from users.services import (
     send_sns_otp_sms,
@@ -21,7 +24,12 @@ from users.services import (
 )
 from django.shortcuts import redirect
 from rest_framework.permissions import IsAuthenticated
-import os
+import os, re
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 
 # ==========================================
@@ -54,9 +62,107 @@ class OTPRequestThrottle(AnonRateThrottle):
         return (2, 600)
 
 
-# ==========================================
-# 業務邏輯 API Views
-# ==========================================
+class GoogleOAuthLoginAPIView(APIView):
+    """使用 Google OAuth 2.0 (id_token) 登入/註冊，Email 視為已驗證，後續仍需完成手機驗證"""
+
+    permission_classes = []
+
+    @transaction.atomic
+    def post(self, request):
+        token = request.data.get("id_token") or request.data.get("credential")
+        if not token:
+            return Response(
+                {"error": "缺少資料"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not settings.GOOGLE_OAUTH_CLIENT_ID:
+            return Response(
+                {"error": "伺服器尚未設定資料"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        try:
+            idinfo = id_token.verify_oauth2_token(
+                token,
+                google_requests.Request(),
+                settings.GOOGLE_OAUTH_CLIENT_ID,
+            )
+        except ValueError:
+            return Response(
+                {"error": "無效或已過期的憑證"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        email = (idinfo.get("email") or "").strip().lower()
+        email_verified = bool(idinfo.get("email_verified", False))
+        username = (idinfo.get("name") or "").strip()
+
+        if not email or not email_verified or not username:
+            return Response(
+                {"error": "Google 帳號信箱資料有誤，請重新嘗試。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(email=email).first()
+        created = False
+
+        if user is None:
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=None,
+                is_email_verified=True,
+                is_google_oauth=True,
+            )
+            created = True
+        else:
+            update_fields = []
+            if not user.is_email_verified:
+                user.is_email_verified = True
+                update_fields.append("is_email_verified")
+            if not user.is_google_oauth:
+                user.is_google_oauth = True
+                update_fields.append("is_google_oauth")
+            if update_fields:
+                user.save(update_fields=update_fields)
+
+        if not user.is_phone_verified:
+            return Response(
+                {
+                    "message": "Google 帳號驗證成功，請完成手機門號驗證。",
+                    "is_new_user": created,
+                    "email": user.email,
+                    "username": user.username,
+                    "is_email_verified": user.is_email_verified,
+                    "is_phone_verified": user.is_phone_verified,
+                    "phone_number": user.phone_number,
+                    "requires_phone_verification": True,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        if (
+            user.is_subscriber
+            and user.subscription_end_date
+            and user.subscription_end_date < timezone.now()
+        ):
+            user.is_subscriber = False
+            user.save(update_fields=["is_subscriber"])
+
+        login(request, user)
+        return Response(
+            {
+                "message": "登入成功",
+                "username": user.username,
+                "email": user.email,
+                "is_subscriber": user.has_active_subscription(),
+                "requires_phone_verification": False,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class RegisterAPIView(APIView):
     permission_classes = []
     throttle_classes = [RegisterThrottle]
@@ -88,15 +194,22 @@ class OTPTestAPIView(APIView):
 
 
 class RequestOTPAPIView(APIView):
-    """請求發送 OTP (同時發送 Email 與 Phone 驗證碼)"""
+    """
+    請求發送 OTP：
+    - 若為 Google OAuth 帳號 (is_google_oauth=True)：
+      略過 Email 驗證碼，僅針對尚未驗證的手機發送簡訊驗證碼；
+      若尚無 phone_number，則綁定傳入的手機門號。
+    - 一般帳號 (is_google_oauth=False)：
+      維持原本依 email + phone_number 查詢並發送驗證碼。
+    """
 
     permission_classes = []
     throttle_classes = [OTPRequestThrottle]
 
     @transaction.atomic
     def post(self, request):
-        email = request.data.get("email")
-        phone_number = request.data.get("phone_number")
+        email = (request.data.get("email") or "").strip().lower()
+        phone_number = (request.data.get("phone_number") or "").strip()
 
         if not email or not phone_number:
             return Response(
@@ -104,59 +217,91 @@ class RequestOTPAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user = User.objects.filter(email=email, phone_number=phone_number).first()
+        if not re.match(r"^09\d{8}$", phone_number):
+            return Response(
+                {"error": "手機門號格式錯誤，請輸入 09 開頭的 10 碼數字。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(email=email).first()
         if not user:
             return Response(
-                {"error": "找不到符合此信箱與手機的帳號資料"},
+                {"error": "信箱有誤"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not user.is_google_oauth and user.phone_number != phone_number:
+            return Response(
+                {"error": "手機號碼有誤。"},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if user.is_email_verified and user.is_phone_verified:
             return Response(
-                {"error": "此帳號已經完成雙重驗證，無需再次發送。"},
+                {"error": "此帳號已經完成雙重驗證。"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # 產生兩組 6 位數驗證碼
-        email_code = get_random_string(length=6, allowed_chars="0123456789")
-        phone_code = get_random_string(length=6, allowed_chars="0123456789")
+        # Google OAuth 帳號尚未綁定手機時，綁定使用者輸入的門號
+        if user.is_google_oauth and not user.phone_number:
+            if (
+                User.objects.exclude(pk=user.pk)
+                .filter(phone_number=phone_number)
+                .exists()
+            ):
+                return Response(
+                    {"error": "此手機門號已被其他帳號綁定。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.phone_number = phone_number
+            user.save(update_fields=["phone_number"])
+        elif user.phone_number and user.phone_number != phone_number:
+            return Response(
+                {"error": "手機號碼有誤。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        # 寫入資料庫
-        if not user.is_email_verified:
+        target_phone = user.phone_number or phone_number
+        skip_email_otp = user.is_google_oauth or user.is_email_verified
+        email_sent = True
+        sms_sent = True
+
+        if not skip_email_otp:
+            email_code = get_random_string(length=6, allowed_chars="0123456789")
             VerificationCode.objects.create(
                 user=user, target_type="EMAIL", code=email_code
             )
+            email_sent = send_otp_email(email_address=user.email, code=email_code)
+
         if not user.is_phone_verified:
+            phone_code = get_random_string(length=6, allowed_chars="0123456789")
             VerificationCode.objects.create(
                 user=user, target_type="PHONE", code=phone_code
             )
+            sms_sent = send_sns_otp_sms(phone_number=target_phone, code=phone_code)
 
-        # ==========================================
-        # 呼叫 Service 寄發真實的信件與簡訊
-        # ==========================================
-        email_sent = False
-        sms_sent = False
-
-        if not user.is_email_verified:
-            email_sent = send_otp_email(email_address=email, code=email_code)
-
-        if not user.is_phone_verified:
-            sms_sent = send_sns_otp_sms(phone_number=phone_number, code=phone_code)
-
-        # 防呆檢查：如果第三方服務異常，告知使用者
         if not email_sent or not sms_sent:
             return Response(
                 {"error": "驗證碼發送部分失敗，請稍後再試或聯繫客服。"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        return Response(
-            {"message": "驗證碼已成功發送至您的信箱與手機"}, status=status.HTTP_200_OK
+        message = (
+            "驗證碼已成功發送至您的手機"
+            if skip_email_otp
+            else "驗證碼已成功發送至您的信箱與手機"
         )
+        return Response({"message": message}, status=status.HTTP_200_OK)
 
 
 class VerifyOTPAPIView(APIView):
-    """合併驗證 OTP (一次驗證兩組)"""
+    """
+    驗證 OTP 並在通過後直接建立登入 Session：
+    - 若為 Google OAuth 帳號 (is_google_oauth=True) 或信箱已驗證：
+      僅驗證 PHONE 驗證碼，並將 is_phone_verified 設為 True（is_email_verified 維持 True）。
+    - 一般帳號：
+      同時驗證 EMAIL 與 PHONE 驗證碼，通過後兩者皆設為 True。
+    """
 
     permission_classes = []
 
@@ -167,26 +312,46 @@ class VerifyOTPAPIView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         data = serializer.validated_data
-        user = User.objects.filter(
-            email=data["email"], phone_number=data["phone_number"]
-        ).first()
+        email = data["email"]
+        phone_number = data["phone_number"]
 
+        user = User.objects.filter(email=email).first()
         if not user:
             return Response(
-                {"error": "驗證失敗，帳號資料不符"}, status=status.HTTP_404_NOT_FOUND
+                {"error": "驗證失敗，帳號資料不符"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # 非 Google OAuth 帳號需同時比對 phone_number
+        if not user.is_google_oauth and user.phone_number != phone_number:
+            return Response(
+                {"error": "驗證失敗，帳號資料不符"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        update_fields = []
+        # Google OAuth 帳號若尚未寫入 phone_number，比對通過後一併綁定
+        if user.is_google_oauth and not user.phone_number:
+            if (
+                User.objects.exclude(pk=user.pk)
+                .filter(phone_number=phone_number)
+                .exists()
+            ):
+                return Response(
+                    {"error": "此手機門號已被其他帳號綁定。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.phone_number = phone_number
+            update_fields.append("phone_number")
+        elif user.phone_number and user.phone_number != phone_number:
+            return Response(
+                {"error": "驗證失敗，手機門號與帳號資料不符"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         now = timezone.now()
-        email_record = (
-            VerificationCode.objects.filter(
-                user=user,
-                target_type="EMAIL",
-                code=data["email_code"],
-                expires_at__gte=now,
-            )
-            .order_by("-created_at")
-            .first()
-        )
+        skip_email_otp = bool(user.is_google_oauth or user.is_email_verified)
+        records_to_expire = []
 
         phone_record = (
             VerificationCode.objects.filter(
@@ -199,44 +364,136 @@ class VerifyOTPAPIView(APIView):
             .first()
         )
 
-        if not email_record or not phone_record:
-            return Response(
-                {"error": "驗證碼錯誤或已過期，請重新請求"},
-                status=status.HTTP_400_BAD_REQUEST,
+        if skip_email_otp:
+            if not phone_record:
+                return Response(
+                    {"error": "手機驗證碼錯誤或已過期，請重新請求"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if not user.is_email_verified:
+                user.is_email_verified = True
+                update_fields.append("is_email_verified")
+            if not user.is_phone_verified:
+                user.is_phone_verified = True
+                update_fields.append("is_phone_verified")
+
+            records_to_expire.append(phone_record)
+        else:
+            email_record = (
+                VerificationCode.objects.filter(
+                    user=user,
+                    target_type="EMAIL",
+                    code=data["email_code"],
+                    expires_at__gte=now,
+                )
+                .order_by("-created_at")
+                .first()
             )
 
-        # 雙重驗證皆通過，更新狀態
-        user.is_email_verified = True
-        user.is_phone_verified = True
-        user.save(update_fields=["is_email_verified", "is_phone_verified"])
+            if not email_record or not phone_record:
+                return Response(
+                    {"error": "驗證碼錯誤或已過期，請重新請求"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        # 資安：提早作廢這兩筆驗證碼 (防重放攻擊)
-        email_record.expires_at = now
-        phone_record.expires_at = now
-        VerificationCode.objects.bulk_update(
-            [email_record, phone_record], ["expires_at"]
-        )
+            if not user.is_email_verified:
+                user.is_email_verified = True
+                update_fields.append("is_email_verified")
+            if not user.is_phone_verified:
+                user.is_phone_verified = True
+                update_fields.append("is_phone_verified")
+
+            records_to_expire.extend([email_record, phone_record])
+
+        if (
+            user.is_subscriber
+            and user.subscription_end_date
+            and user.subscription_end_date < now
+        ):
+            user.is_subscriber = False
+            if "is_subscriber" not in update_fields:
+                update_fields.append("is_subscriber")
+
+        if update_fields:
+            user.save(update_fields=update_fields)
+
+        for rec in records_to_expire:
+            rec.expires_at = now
+        if records_to_expire:
+            VerificationCode.objects.bulk_update(records_to_expire, ["expires_at"])
+
+        login(request, user)
 
         return Response(
-            {"message": "雙重驗證成功！您現在可以登入了。"}, status=status.HTTP_200_OK
+            {
+                "message": "驗證成功！已為您登入。",
+                "username": user.username,
+                "email": user.email,
+                "is_phone_verified": user.is_phone_verified,
+                "is_subscriber": user.has_active_subscription(),
+            },
+            status=status.HTTP_200_OK,
         )
 
 
 class ExternalLoginAPIView(APIView):
-    """C端使用者登入"""
+    """C端使用者登入（帳密登入）"""
 
     permission_classes = []
 
     def post(self, request):
-        email = request.data.get("email")
-        password = request.data.get("password")
+        email = (request.data.get("email") or "").strip().lower()
+        password = request.data.get("password") or ""
+
+        if not email or not password:
+            return Response(
+                {"error": "請輸入信箱與密碼"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        existing_user = User.objects.filter(email=email).first()
+        if (
+            existing_user
+            and existing_user.is_google_oauth
+            and not existing_user.has_usable_password()
+        ):
+            return Response(
+                {
+                    "error": "請直接使用 Google 登入。",
+                    "use_google_oauth": True,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         user = authenticate(request, email=email, password=password)
 
         if user is not None:
-            if not (user.is_email_verified and user.is_phone_verified):
+            if not user.is_email_verified and not user.is_phone_verified:
                 return Response(
-                    {"error": "請先完成雙重驗證才能登入。"},
+                    {
+                        "error": "請先完成信箱與手機驗證才能登入。",
+                        "requires_email_verification": True,
+                        "requires_phone_verification": True,
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if not user.is_email_verified:
+                return Response(
+                    {
+                        "error": "請先完成信箱驗證才能登入。",
+                        "requires_email_verification": True,
+                        "requires_phone_verification": False,
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if not user.is_phone_verified:
+                return Response(
+                    {
+                        "error": "請先完成手機門號驗證才能登入。",
+                        "requires_email_verification": False,
+                        "requires_phone_verification": True,
+                    },
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
@@ -253,13 +510,16 @@ class ExternalLoginAPIView(APIView):
                 {
                     "message": "登入成功",
                     "username": user.username,
+                    "email": user.email,
+                    "is_phone_verified": user.is_phone_verified,
                     "is_subscriber": user.has_active_subscription(),
                 },
                 status=status.HTTP_200_OK,
             )
 
         return Response(
-            {"error": "信箱或密碼錯誤"}, status=status.HTTP_401_UNAUTHORIZED
+            {"error": "信箱或密碼錯誤"},
+            status=status.HTTP_401_UNAUTHORIZED,
         )
 
 
@@ -398,3 +658,302 @@ class UploadTransferReceiptAPIView(APIView):
                 {"error": f"上傳至 S3 失敗：{str(exc)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+
+import urllib.parse
+import requests
+
+
+class GoogleOAuthStartAPIView(APIView):
+    """導向 Google OAuth 2.0 授權頁（傳統 Redirect 流程）"""
+
+    permission_classes = []
+
+    def get(self, request):
+        if (
+            not settings.GOOGLE_OAUTH_CLIENT_ID
+            or not settings.GOOGLE_OAUTH_CLIENT_SECRET
+        ):
+            return Response(
+                {"error": "伺服器尚未設定 Google OAuth 憑證"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        state = get_random_string(32)
+        request.session["google_oauth_state"] = state
+
+        params = {
+            "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
+            "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "prompt": "select_account",
+        }
+        auth_url = (
+            "https://accounts.google.com/o/oauth2/v2/auth?"
+            + urllib.parse.urlencode(params)
+        )
+        return redirect(auth_url)
+
+
+class GoogleOAuthCallbackAPIView(APIView):
+    """Google OAuth 2.0 Callback URI：用 code 換 token、建立/更新使用者，並導向手機驗證或首頁"""
+
+    permission_classes = []
+
+    @transaction.atomic
+    def get(self, request):
+        if request.GET.get("error"):
+            return redirect("/login?oauth_error=cancelled")
+
+        code = request.GET.get("code")
+        state = request.GET.get("state")
+        expected_state = request.session.pop("google_oauth_state", None)
+
+        if not code or not state or not expected_state or state != expected_state:
+            return redirect("/login?oauth_error=invalid_state")
+
+        try:
+            token_res = requests.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
+                    "client_secret": settings.GOOGLE_OAUTH_CLIENT_SECRET,
+                    "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
+                    "grant_type": "authorization_code",
+                },
+                timeout=10,
+            )
+            token_res.raise_for_status()
+            token_data = token_res.json()
+
+            raw_id_token = token_data.get("id_token")
+            if not raw_id_token:
+                return redirect("/login?oauth_error=missing_id_token")
+
+            idinfo = id_token.verify_oauth2_token(
+                raw_id_token,
+                google_requests.Request(),
+                settings.GOOGLE_OAUTH_CLIENT_ID,
+            )
+        except Exception:
+            return redirect("/login?oauth_error=token_exchange_failed")
+
+        email = (idinfo.get("email") or "").strip().lower()
+        email_verified = bool(idinfo.get("email_verified", False))
+        username = (idinfo.get("name") or "").strip() or email.split("@")[0]
+
+        if not email or not email_verified:
+            return redirect("/login?oauth_error=unverified_email")
+
+        user = User.objects.filter(email=email).first()
+
+        if user is None:
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=None,
+                is_email_verified=True,
+                is_google_oauth=True,
+            )
+        else:
+            update_fields = []
+            if not user.is_email_verified:
+                user.is_email_verified = True
+                update_fields.append("is_email_verified")
+            if not user.is_google_oauth:
+                user.is_google_oauth = True
+                update_fields.append("is_google_oauth")
+            if update_fields:
+                user.save(update_fields=update_fields)
+
+        if not user.is_phone_verified:
+            request.session["pending_oauth_email"] = user.email
+            request.session.modified = True
+            query = urllib.parse.urlencode({"oauth_phone_verify": "1"})
+            return redirect(f"/login?{query}")
+
+        if (
+            user.is_subscriber
+            and user.subscription_end_date
+            and user.subscription_end_date < timezone.now()
+        ):
+            user.is_subscriber = False
+            user.save(update_fields=["is_subscriber"])
+
+        request.session.pop("pending_oauth_email", None)
+        login(request, user)
+        return redirect("/")
+
+
+class RequestPasswordResetOTPAPIView(APIView):
+    """發送重設密碼 6 碼驗證碼（10 分鐘過期）；Google OAuth 帳號直接提示改用 Google 登入"""
+
+    permission_classes = []
+    throttle_classes = [OTPRequestThrottle]
+
+    @transaction.atomic
+    def post(self, request):
+        serializer = RequestPasswordResetOTPSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"].strip().lower()
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response(
+                {"error": "找不到此信箱的帳號資料。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if user.is_google_oauth and not user.has_usable_password():
+            return Response(
+                {
+                    "error": "此帳號為 Google 登入帳號，請直接使用 Google 登入。",
+                    "use_google_oauth": True,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        code = get_random_string(length=6, allowed_chars="0123456789")
+        VerificationCode.objects.create(
+            user=user,
+            target_type="EMAIL",
+            code=code,
+        )
+
+        sent = send_otp_email(email_address=user.email, code=code, t="RESET")
+        if not sent:
+            return Response(
+                {"error": "驗證碼發送失敗，請稍後再試或聯繫客服。"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {"message": "重設密碼驗證碼已寄出，請於 10 分鐘內輸入。"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class VerifyPasswordResetOTPAPIView(APIView):
+    """驗證重設密碼 6 碼驗證碼"""
+
+    permission_classes = []
+
+    def post(self, request):
+        serializer = VerifyPasswordResetOTPSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"].strip().lower()
+        code = serializer.validated_data["code"].strip()
+
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response(
+                {"error": "找不到此信箱的帳號資料。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if user.is_google_oauth and not user.has_usable_password():
+            return Response(
+                {
+                    "error": "此帳號為 Google 登入帳號，請直接使用 Google 登入。",
+                    "use_google_oauth": True,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        record = (
+            VerificationCode.objects.filter(
+                user=user,
+                target_type="EMAIL",
+                code=code,
+                expires_at__gte=now,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+        if not record:
+            return Response(
+                {"error": "驗證碼錯誤或已過期，請重新請求。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {"message": "驗證碼正確，請輸入新密碼。"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ConfirmPasswordResetAPIView(APIView):
+    """確認驗證碼並重設新密碼，完成後需回到登入頁重新登入"""
+
+    permission_classes = []
+
+    @transaction.atomic
+    def post(self, request):
+        serializer = ConfirmPasswordResetSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"].strip().lower()
+        code = serializer.validated_data["code"].strip()
+        new_password = serializer.validated_data["new_password"]
+
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response(
+                {"error": "找不到此信箱的帳號資料。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if user.is_google_oauth and not user.has_usable_password():
+            return Response(
+                {
+                    "error": "此帳號為 Google 登入帳號，請直接使用 Google 登入。",
+                    "use_google_oauth": True,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        record = (
+            VerificationCode.objects.filter(
+                user=user,
+                target_type="EMAIL",
+                code=code,
+                expires_at__gte=now,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+        if not record:
+            return Response(
+                {"error": "驗證碼錯誤或已過期，請重新請求。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            return Response(
+                {"error": "；".join(exc.messages)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+
+        record.expires_at = now
+        record.save(update_fields=["expires_at"])
+
+        return Response(
+            {"message": "密碼設定完成，請回到登入頁重新登入。"},
+            status=status.HTTP_200_OK,
+        )

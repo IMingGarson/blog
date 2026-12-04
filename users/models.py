@@ -11,6 +11,7 @@ class User(AbstractUser):
 
     is_email_verified = models.BooleanField(default=False)
     is_phone_verified = models.BooleanField(default=False)
+    is_google_oauth = models.BooleanField(default=False)
 
     is_subscriber = models.BooleanField(default=False)
     subscription_end_date = models.DateTimeField(null=True, blank=True)

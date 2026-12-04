@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>重設密碼 - Timmy Blog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 flex items-center justify-center min-h-screen px-4">
+    <div
+      class="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 w-full max-w-md"
+    >
+      <div class="text-center mb-8">
+        <h1 id="reset-title" class="text-2xl font-semibold text-gray-900">
+          重設密碼
+        </h1>
+        <p id="reset-subtitle" class="text-gray-500 mt-2 text-sm">
+          輸入帳號信箱並驗證 6 位數驗證碼（10 分鐘內有效）
+        </p>
+      </div>
+
+      <!-- Step 1: 輸入 Email、發送驗證碼、輸入驗證碼 -->
+      <div id="otp-step">
+        <form id="verify-reset-otp-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >帳號信箱</label
+            >
+            <div class="flex gap-2">
+              <input
+                type="email"
+                id="reset-email"
+                required
+                class="flex-1 px-4 py-3 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+              />
+              <button
+                type="button"
+                id="send-reset-otp-btn"
+                class="px-4 py-3 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+              >
+                發送驗證碼
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >6 碼驗證碼</label
+            >
+            <input
+              type="text"
+              id="reset-otp-code"
+              maxlength="6"
+              minlength="6"
+              required
+              placeholder="請輸入 6 位數驗證碼"
+              class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="verify-reset-otp-btn"
+            class="w-full bg-black text-white rounded-xl py-3 font-medium hover:bg-gray-800 transition-colors mt-2 disabled:opacity-50"
+          >
+            下一步：設定新密碼
+          </button>
+        </form>
+
+        <div class="text-center mt-6">
+          <a href="/login" class="text-sm text-gray-500 hover:text-gray-800"
+            >返回登入頁</a
+          >
+        </div>
+      </div>
+
+      <!-- Step 2: 輸入新密碼與確認新密碼（含眼睛切換明碼） -->
+      <div id="new-password-step" class="hidden">
+        <form id="confirm-password-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >新密碼</label
+            >
+            <div class="relative">
+              <input
+                type="password"
+                id="new-password"
+                minlength="8"
+                required
+                placeholder="至少 8 個字元"
+                class="w-full px-4 py-3 pr-11 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+              />
+              <button
+                type="button"
+                data-toggle-password="new-password"
+                aria-label="切換新密碼顯示"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 p-1"
+              >
+                <svg
+                  class="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >確認新密碼</label
+            >
+            <div class="relative">
+              <input
+                type="password"
+                id="confirm-password"
+                minlength="8"
+                required
+                placeholder="請再次輸入新密碼"
+                class="w-full px-4 py-3 pr-11 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+              />
+              <button
+                type="button"
+                data-toggle-password="confirm-password"
+                aria-label="切換確認新密碼顯示"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800 p-1"
+              >
+                <svg
+                  class="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            id="confirm-password-btn"
+            class="w-full bg-black text-white rounded-xl py-3 font-medium hover:bg-gray-800 transition-colors mt-2 disabled:opacity-50"
+          >
+            確認重設密碼
+          </button>
+        </form>
+      </div>
+
+      <!-- Step 3: 完成提示 -->
+      <div id="done-step" class="hidden text-center space-y-5">
+        <div
+          class="bg-emerald-50 text-emerald-700 text-sm p-4 rounded-xl leading-relaxed"
+        >
+          密碼設定完成，請回到登入頁重新登入。
+        </div>
+        <a
+          href="/login"
+          class="block w-full bg-black text-white rounded-xl py-3 font-medium hover:bg-gray-800 transition-colors"
+        >
+          回到登入頁重新登入
+        </a>
+      </div>
+
+      <div
+        id="error-message"
+        class="text-red-500 text-sm mt-4 text-center hidden"
+      ></div>
+      <div
+        id="info-message"
+        class="text-emerald-600 text-sm mt-4 text-center hidden"
+      ></div>
+    </div>
+
+    <script>
+      function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+          const cookies = document.cookie.split(";");
+          for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === name + "=") {
+              cookieValue = decodeURIComponent(
+                cookie.substring(name.length + 1),
+              );
+              break;
+            }
+          }
+        }
+        return cookieValue;
+      }
+
+      const csrftoken = getCookie("csrftoken");
+      const errorDiv = document.getElementById("error-message");
+      const infoDiv = document.getElementById("info-message");
+      const otpStep = document.getElementById("otp-step");
+      const newPasswordStep = document.getElementById("new-password-step");
+      const doneStep = document.getElementById("done-step");
+      const resetTitle = document.getElementById("reset-title");
+      const resetSubtitle = document.getElementById("reset-subtitle");
+
+      let verifiedEmail = "";
+      let verifiedCode = "";
+
+      function showError(msg) {
+        infoDiv.classList.add("hidden");
+        errorDiv.innerText = msg;
+        errorDiv.classList.remove("hidden");
+      }
+
+      function showInfo(msg) {
+        errorDiv.classList.add("hidden");
+        infoDiv.innerText = msg;
+        infoDiv.classList.remove("hidden");
+      }
+
+      function clearMessages() {
+        errorDiv.classList.add("hidden");
+        infoDiv.classList.add("hidden");
+      }
+
+      // 眼睛 icon 切換密碼明碼 / 隱藏
+      document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inputId = btn.getAttribute("data-toggle-password");
+          const input = document.getElementById(inputId);
+          if (!input) return;
+          input.type = input.type === "password" ? "text" : "password";
+        });
+      });
+
+      // 1. 發送 6 碼重設驗證碼
+      document
+        .getElementById("send-reset-otp-btn")
+        .addEventListener("click", async () => {
+          clearMessages();
+          const email = document
+            .getElementById("reset-email")
+            .value.trim()
+            .toLowerCase();
+
+          if (!email) {
+            showError("請先輸入帳號信箱 (Email)。");
+            return;
+          }
+
+          const sendBtn = document.getElementById("send-reset-otp-btn");
+          sendBtn.disabled = true;
+          sendBtn.innerText = "發送中...";
+
+          try {
+            const res = await fetch("/api/users/request-password-reset-otp", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrftoken,
+              },
+              body: JSON.stringify({ email }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || "驗證碼發送失敗");
+            }
+
+            showInfo(data.message || "重設密碼驗證碼已寄出，請於 10 分鐘內輸入。");
+          } catch (err) {
+            showError(err.message || "驗證碼發送失敗");
+          } finally {
+            sendBtn.disabled = false;
+            sendBtn.innerText = "發送驗證碼";
+          }
+        });
+
+      // 2. 驗證 6 碼驗證碼並切換至設定新密碼
+      document
+        .getElementById("verify-reset-otp-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearMessages();
+
+          const email = document
+            .getElementById("reset-email")
+            .value.trim()
+            .toLowerCase();
+          const code = document.getElementById("reset-otp-code").value.trim();
+
+          const btn = document.getElementById("verify-reset-otp-btn");
+          btn.disabled = true;
+          btn.innerText = "驗證中...";
+
+          try {
+            const res = await fetch("/api/users/verify-password-reset-otp", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrftoken,
+              },
+              body: JSON.stringify({ email, code }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || "驗證碼驗證失敗");
+            }
+
+            verifiedEmail = email;
+            verifiedCode = code;
+            otpStep.classList.add("hidden");
+            newPasswordStep.classList.remove("hidden");
+            resetTitle.innerText = "設定新密碼";
+            resetSubtitle.innerText = `帳號：${verifiedEmail}`;
+            showInfo(data.message || "驗證成功，請輸入新密碼。");
+          } catch (err) {
+            showError(err.message || "驗證碼驗證失敗");
+          } finally {
+            btn.disabled = false;
+            btn.innerText = "下一步：設定新密碼";
+          }
+        });
+
+      // 3. 送出新密碼與確認新密碼
+      document
+        .getElementById("confirm-password-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearMessages();
+
+          const newPassword = document.getElementById("new-password").value;
+          const confirmPassword =
+            document.getElementById("confirm-password").value;
+
+          if (newPassword !== confirmPassword) {
+            showError("兩次輸入的新密碼不一致。");
+            return;
+          }
+
+          const btn = document.getElementById("confirm-password-btn");
+          btn.disabled = true;
+          btn.innerText = "儲存中...";
+
+          try {
+            const res = await fetch("/api/users/confirm-password-reset", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrftoken,
+              },
+              body: JSON.stringify({
+                email: verifiedEmail,
+                code: verifiedCode,
+                new_password: newPassword,
+                confirm_password: confirmPassword,
+              }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || "重設密碼失敗");
+            }
+
+            clearMessages();
+            newPasswordStep.classList.add("hidden");
+            doneStep.classList.remove("hidden");
+            resetTitle.innerText = "重設完成";
+            resetSubtitle.innerText = "密碼已更新";
+          } catch (err) {
+            showError(err.message || "重設密碼失敗");
+            btn.disabled = false;
+            btn.innerText = "確認重設密碼";
+          }
+        });
+    </script>
+  </body>
+</html>

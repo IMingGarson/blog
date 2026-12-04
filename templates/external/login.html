@@ -13,63 +13,169 @@
       }
     </style>
   </head>
-  <body class="bg-gray-50 flex items-center justify-center min-h-screen">
+  <body class="bg-gray-50 flex items-center justify-center min-h-screen px-4">
     <div
       class="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 w-full max-w-md"
     >
       <!-- 標題區 -->
       <div class="text-center mb-8">
-        <h1 class="text-2xl font-semibold text-gray-900">登入</h1>
-        <p class="text-gray-500 mt-2 text-sm">歡迎回到 Timmy Blog</p>
+        <h1 id="page-title" class="text-2xl font-semibold text-gray-900">
+          登入
+        </h1>
+        <p id="page-subtitle" class="text-gray-500 mt-2 text-sm">
+          歡迎回到 Timmy Blog
+        </p>
       </div>
 
-      <!-- 登入表單 -->
-      <form id="login-form" class="space-y-5">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1"
-            >Email</label
+      <!-- Step 1: 一般帳密登入 + Google OAuth 登入 -->
+      <div id="login-step">
+        <form id="login-form" class="space-y-5">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Email</label
+            >
+            <input
+              type="email"
+              id="login-email"
+              required
+              class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >密碼</label
+            >
+            <input
+              type="password"
+              id="login-password"
+              required
+              class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="login-submit-btn"
+            class="w-full bg-black text-white rounded-xl py-3 font-medium hover:bg-gray-800 transition-colors mt-4 disabled:opacity-50"
           >
-          <input
-            type="email"
-            id="login-email"
-            required
-            class="w-full px-4 py-3 rounded-xl bg-gray-50 border-transparent focus:border-blue-500 focus:bg-white focus:ring-0 transition-colors"
-          />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1"
-            >密碼</label
-          >
-          <input
-            type="password"
-            id="login-password"
-            required
-            class="w-full px-4 py-3 rounded-xl bg-gray-50 border-transparent focus:border-blue-500 focus:bg-white focus:ring-0 transition-colors"
-          />
+            登入
+          </button>
+        </form>
+
+        <!-- 分隔線 -->
+        <div class="relative my-6">
+          <div class="absolute inset-0 flex items-center">
+            <div class="w-full border-t border-gray-200"></div>
+          </div>
+          <div class="relative flex justify-center text-xs">
+            <span class="bg-white px-3 text-gray-400">或使用快速登入</span>
+          </div>
         </div>
 
-        <button
-          type="submit"
-          class="w-full bg-black text-white rounded-xl py-3 font-medium hover:bg-gray-800 transition-colors mt-4"
-        >
-          登入
-        </button>
-        <div class="text-center mt-4">
+        <!-- Google OAuth 傳統 Redirect 登入按鈕 -->
+        <div class="flex justify-center">
+          <a
+            href="/api/users/google/login"
+            class="w-full max-w-[320px] flex items-center justify-center gap-2.5 px-5 py-3 rounded-full border border-gray-300 bg-white text-gray-800 text-sm font-medium hover:bg-gray-50 transition-colors"
+          >
+            <span>使用 Google 帳號登入</span>
+          </a>
+        </div>
+
+        <div class="text-center mt-6">
+          <a href="/reset-password" class="text-gray-600 hover:underline"
+            >忘記密碼？</a
+          >
+        </div>
+         <div class="text-center mt-3">
           <a href="/signup" class="text-sm text-blue-600 hover:underline"
             >還沒有帳號？點此註冊</a
           >
         </div>
-      </form>
+      </div>
 
-      <!-- 錯誤訊息提示區 -->
+      <!-- Step 2: Google OAuth 登入後完成手機門號驗證（略過 Email OTP） -->
+      <div id="phone-verify-step" class="hidden space-y-5">
+        <div
+          class="bg-blue-50 text-blue-800 text-xs p-3.5 rounded-xl leading-relaxed"
+        >
+          已透過 Google 驗證信箱（<span
+            id="verified-google-email"
+            class="font-medium"
+          ></span
+          >）。請輸入手機門號並接收驗證碼完成登入。
+        </div>
+
+        <form id="phone-otp-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >手機門號（09 開頭 10 碼）</label
+            >
+            <div class="flex gap-2">
+              <input
+                type="tel"
+                id="verify-phone-number"
+                placeholder="0912345678"
+                maxlength="10"
+                required
+                class="flex-1 px-4 py-3 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+              />
+              <button
+                type="button"
+                id="send-phone-otp-btn"
+                class="px-4 py-3 rounded-xl bg-gray-900 text-white text-sm font-medium hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+              >
+                發送驗證碼
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >簡訊驗證碼（6 碼）</label
+            >
+            <input
+              type="text"
+              id="verify-phone-code"
+              placeholder="請輸入 6 位數驗證碼"
+              maxlength="6"
+              required
+              class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-transparent focus:border-blue-500 focus:bg-white focus:outline-none transition-colors"
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="confirm-phone-otp-btn"
+            class="w-full bg-black text-white rounded-xl py-3 font-medium hover:bg-gray-800 transition-colors disabled:opacity-50"
+          >
+            完成手機驗證並登入
+          </button>
+        </form>
+
+        <div class="text-center">
+          <button
+            type="button"
+            id="back-to-login-btn"
+            class="text-sm text-gray-500 hover:text-gray-800"
+          >
+            返回登入頁
+          </button>
+        </div>
+      </div>
+
+      <!-- 狀態 / 錯誤訊息提示區 -->
       <div
         id="error-message"
         class="text-red-500 text-sm mt-4 text-center hidden"
       ></div>
+      <div
+        id="info-message"
+        class="text-emerald-600 text-sm mt-4 text-center hidden"
+      ></div>
     </div>
 
     <script>
-      // 取得 Django CSRF Token 的標準函式
       function getCookie(name) {
         let cookieValue = null;
         if (document.cookie && document.cookie !== "") {
@@ -89,24 +195,138 @@
 
       const csrftoken = getCookie("csrftoken");
       const errorDiv = document.getElementById("error-message");
+      const infoDiv = document.getElementById("info-message");
+      const loginStep = document.getElementById("login-step");
+      const phoneVerifyStep = document.getElementById("phone-verify-step");
+      const pageTitle = document.getElementById("page-title");
+      const pageSubtitle = document.getElementById("page-subtitle");
 
+      const SERVER_PENDING_EMAIL =
+        "{{ pending_oauth_email|default:''|escapejs }}".trim();
+
+      let pendingGoogleEmail = "";
+
+      function showError(msg) {
+        infoDiv.classList.add("hidden");
+        errorDiv.innerText = msg;
+        errorDiv.classList.remove("hidden");
+      }
+
+      function showInfo(msg) {
+        errorDiv.classList.add("hidden");
+        infoDiv.innerText = msg;
+        infoDiv.classList.remove("hidden");
+      }
+
+      function clearMessages() {
+        errorDiv.classList.add("hidden");
+        infoDiv.classList.add("hidden");
+      }
+
+      function syncSpaUrl(stepName) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("oauth_phone_verify");
+          url.searchParams.delete("oauth_error");
+          url.searchParams.delete("email");
+          url.hash = stepName === "phone-verify" ? "#phone-verify" : "";
+          window.history.replaceState({ step: stepName }, "", url.toString());
+        } catch (_) {}
+      }
+
+      function switchToPhoneVerify(
+        email = "",
+        existingPhone = "",
+        options = {},
+      ) {
+        const resolvedEmail = (email || SERVER_PENDING_EMAIL || "").trim();
+        pendingGoogleEmail = resolvedEmail;
+        document.getElementById("verified-google-email").innerText =
+          resolvedEmail;
+
+        if (existingPhone) {
+          document.getElementById("verify-phone-number").value = existingPhone;
+        }
+
+        pageTitle.innerText = "驗證手機門號";
+        pageSubtitle.innerText = "輸入手機門號並驗證簡訊碼即可登入";
+        loginStep.classList.add("hidden");
+        phoneVerifyStep.classList.remove("hidden");
+
+        if (options.updateUrl !== false) {
+          syncSpaUrl("phone-verify");
+        }
+        if (!options.keepMessage) {
+          clearMessages();
+        }
+      }
+
+      function switchToLoginStep(options = {}) {
+        pendingGoogleEmail = "";
+        pageTitle.innerText = "登入";
+        pageSubtitle.innerText = "歡迎回到 Timmy Blog";
+        phoneVerifyStep.classList.add("hidden");
+        loginStep.classList.remove("hidden");
+
+        if (options.updateUrl !== false) {
+          syncSpaUrl("login");
+        }
+        if (!options.keepMessage) {
+          clearMessages();
+        }
+      }
+
+      function evaluateSpaRouteOnLoad() {
+        const params = new URLSearchParams(window.location.search);
+        const oauthError = params.get("oauth_error");
+
+        if (oauthError) {
+          switchToLoginStep({ keepMessage: true });
+          showError("Google 登入未完成，請重新嘗試。");
+          return;
+        }
+
+        if (SERVER_PENDING_EMAIL) {
+          switchToPhoneVerify(SERVER_PENDING_EMAIL, "", { keepMessage: true });
+          showInfo(
+            "Google 帳號驗證成功，請輸入手機門號並點擊「發送驗證碼」。",
+          );
+          return;
+        }
+
+        switchToLoginStep({ updateUrl: false });
+      }
+
+      window.addEventListener("popstate", () => {
+        if (window.location.hash === "#phone-verify" && SERVER_PENDING_EMAIL) {
+          switchToPhoneVerify(SERVER_PENDING_EMAIL, "", { updateUrl: false });
+        } else {
+          switchToLoginStep({ updateUrl: false });
+        }
+      });
+
+      document
+        .getElementById("back-to-login-btn")
+        .addEventListener("click", () => switchToLoginStep());
+
+      // 1. 一般帳密登入
       document
         .getElementById("login-form")
         .addEventListener("submit", async (e) => {
           e.preventDefault();
-          errorDiv.classList.add("hidden");
+          clearMessages();
 
-          const btn = e.target.querySelector("button");
+          const btn = document.getElementById("login-submit-btn");
           btn.disabled = true;
           btn.innerText = "登入中...";
 
+          const email = document.getElementById("login-email").value.trim();
           const payload = {
-            email: document.getElementById("login-email").value,
+            email,
             password: document.getElementById("login-password").value,
           };
 
           try {
-            // 呼叫登入 API
             const res = await fetch("/api/users/login", {
               method: "POST",
               headers: {
@@ -119,19 +339,130 @@
             const data = await res.json();
 
             if (res.ok) {
-              // 登入成功，導向首頁 (文章列表)
               window.location.href = "/";
-            } else {
-              // API 回傳 401 或 403 (包含雙重驗證未完成的提示)
-              throw new Error(data.error || "登入失敗，請檢查帳號密碼。");
+              return;
             }
+
+            if (
+              res.status === 403 &&
+              data.requires_phone_verification &&
+              !data.requires_email_verification
+            ) {
+              switchToPhoneVerify(email, "", { keepMessage: true });
+              showInfo(data.error || "請先完成手機門號驗證。");
+              return;
+            }
+
+            throw new Error(data.error || "登入失敗，請檢查帳號密碼。");
           } catch (err) {
-            errorDiv.innerText = "登入資料有誤，請通知管理員";
-            errorDiv.classList.remove("hidden");
+            showError(err.message || "登入失敗，請稍後再試。");
             btn.disabled = false;
             btn.innerText = "登入";
           }
         });
+
+      // 2. 發送手機簡訊 OTP（Google OAuth 帳號會略過 Email OTP）
+      document
+        .getElementById("send-phone-otp-btn")
+        .addEventListener("click", async () => {
+          clearMessages();
+          const phoneNumber = document
+            .getElementById("verify-phone-number")
+            .value.trim();
+          const targetEmail = pendingGoogleEmail || SERVER_PENDING_EMAIL;
+
+          if (!targetEmail) {
+            showError("缺少帳號信箱資訊，請返回登入頁重新操作。");
+            return;
+          }
+          if (!/^09\d{8}$/.test(phoneNumber)) {
+            showError("請輸入 09 開頭的 10 碼手機門號。");
+            return;
+          }
+
+          const sendBtn = document.getElementById("send-phone-otp-btn");
+          sendBtn.disabled = true;
+          sendBtn.innerText = "發送中...";
+
+          try {
+            const res = await fetch("/api/users/request-otp", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrftoken,
+              },
+              body: JSON.stringify({
+                email: targetEmail,
+                phone_number: phoneNumber,
+              }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || "簡訊驗證碼發送失敗");
+            }
+
+            showInfo(data.message || "驗證碼已成功發送至您的手機");
+          } catch (err) {
+            showError(err.message || "簡訊驗證碼發送失敗");
+          } finally {
+            sendBtn.disabled = false;
+            sendBtn.innerText = "發送驗證碼";
+          }
+        });
+
+      // 3. 驗證手機簡訊 OTP（Google OAuth 帳號不需送 email_code）
+      document
+        .getElementById("phone-otp-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearMessages();
+
+          const phoneNumber = document
+            .getElementById("verify-phone-number")
+            .value.trim();
+          const phoneCode = document
+            .getElementById("verify-phone-code")
+            .value.trim();
+          const targetEmail = pendingGoogleEmail || SERVER_PENDING_EMAIL;
+
+          if (!targetEmail) {
+            showError("缺少帳號信箱資訊，請返回登入頁重新操作。");
+            return;
+          }
+
+          const submitBtn = document.getElementById("confirm-phone-otp-btn");
+          submitBtn.disabled = true;
+          submitBtn.innerText = "驗證與登入中...";
+
+          try {
+            const verifyRes = await fetch("/api/users/verify-otp", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrftoken,
+              },
+              body: JSON.stringify({
+                email: targetEmail,
+                phone_number: phoneNumber,
+                phone_code: phoneCode,
+              }),
+            });
+
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+              throw new Error(verifyData.error || "手機驗證碼驗證失敗");
+            }
+
+            window.location.href = "/";
+          } catch (err) {
+            showError(err.message || "手機驗證失敗");
+            submitBtn.disabled = false;
+            submitBtn.innerText = "完成手機驗證並登入";
+          }
+        });
+
+      evaluateSpaRouteOnLoad();
     </script>
   </body>
 </html>

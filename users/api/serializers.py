@@ -63,14 +63,34 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
 class OTPVerificationSerializer(serializers.Serializer):
     """
-    用於接收與驗證 OTP 碼的 Serializer (配合前端 UI，一次驗證兩組)
+    用於接收與驗證 OTP 碼的 Serializer：
+    - 一般帳號（未驗證信箱且非 Google OAuth）：同時需要 email_code 與 phone_code
+    - Google OAuth 或已驗證信箱帳號：只需 phone_code（email_code 可省略）
     """
 
     email = serializers.EmailField(required=True)
     phone_number = serializers.CharField(required=True)
 
-    email_code = serializers.CharField(max_length=6, min_length=6, required=True)
+    email_code = serializers.CharField(
+        max_length=6, min_length=6, required=False, allow_blank=True
+    )
     phone_code = serializers.CharField(max_length=6, min_length=6, required=True)
+
+    def validate(self, attrs):
+        email = (attrs.get("email") or "").strip().lower()
+        phone_number = (attrs.get("phone_number") or "").strip()
+        email_code = (attrs.get("email_code") or "").strip()
+
+        user = User.objects.filter(email=email).first()
+        skip_email_otp = bool(user and (user.is_google_oauth or user.is_email_verified))
+
+        if not skip_email_otp and not email_code:
+            raise serializers.ValidationError({"email_code": "請輸入信箱驗證碼。"})
+
+        attrs["email"] = email
+        attrs["phone_number"] = phone_number
+        attrs["email_code"] = email_code
+        return attrs
 
 
 COMMUNITY_NAME_REGEX = re.compile(r"^[\u4e00-\u9fffA-Za-z0-9]{1,15}$")
@@ -241,3 +261,28 @@ class UserInvoiceProfileSerializer(serializers.ModelSerializer):
             "company_name",
             "tax_id",
         ]
+
+
+class RequestPasswordResetOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True)
+
+
+class VerifyPasswordResetOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True)
+    code = serializers.CharField(min_length=6, max_length=6, required=True)
+
+
+class ConfirmPasswordResetSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True)
+    code = serializers.CharField(min_length=6, max_length=6, required=True)
+    new_password = serializers.CharField(min_length=8, write_only=True, required=True)
+    confirm_password = serializers.CharField(
+        min_length=8, write_only=True, required=True
+    )
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError(
+                {"confirm_password": "兩次輸入的新密碼不一致。"}
+            )
+        return attrs

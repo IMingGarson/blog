@@ -4,6 +4,7 @@ from users.views import (
     ExternalLoginView,
     UserProfileView,
     ExternalDisclaimerView,
+    ExternalResetPasswordView,
 )
 from users.api.views import (
     RegisterAPIView,
@@ -14,6 +15,12 @@ from users.api.views import (
     InvoiceProfileAPIView,
     SubscriptionPaymentAPIView,
     UploadTransferReceiptAPIView,
+    GoogleOAuthLoginAPIView,
+    GoogleOAuthStartAPIView,
+    GoogleOAuthCallbackAPIView,
+    RequestPasswordResetOTPAPIView,
+    VerifyPasswordResetOTPAPIView,
+    ConfirmPasswordResetAPIView,
     # OTPTestAPIView,
 )
 
@@ -24,6 +31,7 @@ urlpatterns = [
     path("login", ExternalLoginView.as_view(), name="login"),
     path("profile", UserProfileView.as_view(), name="profile"),
     path("disclaimer", ExternalDisclaimerView.as_view(), name="disclaimer"),
+    path("reset-password", ExternalResetPasswordView.as_view(), name="reset_password"),
     path("api/users/register", RegisterAPIView.as_view(), name="api_register"),
     path("api/users/request-otp", RequestOTPAPIView.as_view(), name="api_request_otp"),
     path("api/users/verify-otp", VerifyOTPAPIView.as_view(), name="api_verify_otp"),
@@ -43,6 +51,36 @@ urlpatterns = [
         "api/users/upload_transfer_record",
         UploadTransferReceiptAPIView.as_view(),
         name="user-upload-transfer-record",
+    ),
+    path(
+        "api/users/google-login",
+        GoogleOAuthLoginAPIView.as_view(),
+        name="api-google-login",
+    ),
+    path(
+        "api/users/google/login",
+        GoogleOAuthStartAPIView.as_view(),
+        name="api_google_oauth_start",
+    ),
+    path(
+        "api/users/google/callback",
+        GoogleOAuthCallbackAPIView.as_view(),
+        name="api_google_oauth_callback",
+    ),
+    path(
+        "api/users/request-password-reset-otp",
+        RequestPasswordResetOTPAPIView.as_view(),
+        name="api_request_password_reset_otp",
+    ),
+    path(
+        "api/users/verify-password-reset-otp",
+        VerifyPasswordResetOTPAPIView.as_view(),
+        name="api_verify_password_reset_otp",
+    ),
+    path(
+        "api/users/confirm-password-reset",
+        ConfirmPasswordResetAPIView.as_view(),
+        name="api_confirm_password_reset",
     ),
     # path("api/users/sms_test", OTPTestAPIView.as_view(), name="test-sms"),
 ]

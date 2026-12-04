@@ -24,6 +24,9 @@ from django.conf import settings
 from rest_framework.parsers import MultiPartParser, FormParser
 from users.services import upload_to_s3
 import os
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 POST_CACHE_TTL = 60 * 60 * 72
 SUB_PERIOD_MAP = {
@@ -712,3 +715,68 @@ class InternalMediaListView(AdminRequiredMixin, ListView):
 
     def get_queryset(self):
         return S3URL.objects.select_related("uploaded_by").order_by("-created_at")
+
+
+class InternalChangePasswordAPIView(AdminRequiredMixin, APIView):
+    """B端後台：管理員直接輸入舊密碼與新密碼修改密碼（免 OTP 驗證）"""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if not (user.is_staff and user.is_active):
+            return Response(
+                {"error": "無後台操作權限。"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        current_password = request.data.get("current_password") or ""
+        new_password = request.data.get("new_password") or ""
+        confirm_password = request.data.get("confirm_password") or ""
+
+        if not current_password or not new_password or not confirm_password:
+            return Response(
+                {"error": "請完整填寫目前密碼、新密碼與確認新密碼。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not user.check_password(current_password):
+            return Response(
+                {"error": "目前密碼輸入錯誤。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if new_password != confirm_password:
+            return Response(
+                {"error": "兩次輸入的新密碼不一致。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if current_password == new_password:
+            return Response(
+                {"error": "新密碼不可與目前密碼相同。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            return Response(
+                {"error": "；".join(exc.messages)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        update_session_auth_hash(request, user)
+
+        return Response(
+            {"message": "密碼修改成功。"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class InternalPasswordResetPageView(AdminRequiredMixin, TemplateView):
+    """B端後台：修改密碼頁面（免 OTP 驗證，輸入目前密碼與新密碼即可修改）"""
+
+    template_name = "internal/pass_reset.html"
