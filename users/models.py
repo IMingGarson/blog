@@ -3,9 +3,16 @@ from django.db import models
 from django.utils import timezone
 from datetime import timedelta
 from django.conf import settings
+from django.contrib.auth.validators import UnicodeUsernameValidator
 
 
 class User(AbstractUser):
+    username = models.CharField(
+        "username",
+        max_length=150,
+        unique=False,
+        validators=[UnicodeUsernameValidator()],
+    )
     email = models.EmailField("email address", unique=True)
     phone_number = models.CharField(max_length=15, unique=True, null=True, blank=True)
 
