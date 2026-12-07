@@ -226,11 +226,20 @@ class InternalUserListView(AdminRequiredMixin, ListView):
         elif current_filter == "community":
             queryset = queryset.filter(community_subscribers_q)
 
+        search_query = (self.request.GET.get("q") or "").strip()
+        if search_query:
+            queryset = queryset.filter(
+                Q(email__icontains=search_query)
+                | Q(phone_number__icontains=search_query)
+                | Q(subscription_payments__customer_fullname__icontains=search_query)
+            ).distinct()
+
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["current_filter"] = self.request.GET.get("filter", "")
+        context["search_query"] = (self.request.GET.get("q") or "").strip()
 
         now = timezone.now()
         page_users = context.get("users") or context.get("object_list") or []
@@ -251,7 +260,6 @@ class InternalUserListView(AdminRequiredMixin, ListView):
                 else:
                     u.remaining_days = -int(abs(diff.total_seconds()) // 86400)
 
-        now = timezone.now()
         active_sub_q = Q(is_subscriber=True) & (
             Q(subscription_end_date__isnull=True) | Q(subscription_end_date__gte=now)
         )

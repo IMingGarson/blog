@@ -102,7 +102,6 @@
     opacity: 0.85;
   }
 
-  /* 右側搜尋框 */
   .search-box {
     position: relative;
     display: flex;
@@ -181,7 +180,6 @@
     background-color: var(--hover-bg);
   }
 
-  /* 排序表頭按鈕 */
   .sort-th-btn {
     display: inline-flex;
     align-items: center;
@@ -210,7 +208,6 @@
     opacity: 0.75;
   }
 
-  /* Row Highlight 狀態 */
   .row-suspended {
     background-color: #fafafa;
   }
@@ -231,7 +228,6 @@
     background-color: #fef9c3;
   }
 
-  /* Expandable S3 截圖列 */
   .receipt-expand-row {
     display: none;
     background-color: #f8fafc;
@@ -354,7 +350,6 @@
     line-height: 1.4;
   }
 
-  /* 社群驗證碼 Highlight */
   .community-code-box {
     display: inline-flex;
     align-items: center;
@@ -445,7 +440,6 @@
   .page-disabled { color: #d1d5db; white-space: nowrap; }
   .page-info { color: var(--text-muted); }
 
-  /* iPad 2 (768px ~ 1024px) */
   @media (max-width: 1024px) {
     .admin-table {
       min-width: 960px;
@@ -456,7 +450,6 @@
     }
   }
 
-  /* iPhone 16 up (~393px ~ 767px) */
   @media (max-width: 767px) {
     .header-title h2 {
       font-size: 22px;
@@ -517,15 +510,15 @@
 
 <div class="filter-toolbar">
   <div class="filter-bar">
-    <a href="?" class="filter-btn {% if not current_filter %}active{% endif %}">
+    <a href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}" class="filter-btn {% if not current_filter %}active{% endif %}">
       <span>全部會員</span>
       <span class="filter-count">({{ total_subscribers_count|default:0 }})</span>
     </a>
-    <a href="?filter=article" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">
+    <a href="?filter=article{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">
       <span>文章訂閱者</span>
       <span class="filter-count">({{ article_subscribers_count|default:0 }})</span>
     </a>
-    <a href="?filter=community" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">
+    <a href="?filter=community{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">
       <span>社群訂閱者</span>
       <span class="filter-count">({{ community_subscribers_count|default:0 }})</span>
     </a>
@@ -536,10 +529,17 @@
       type="text"
       id="user-search-input"
       class="search-input"
-      placeholder="搜尋 Email、手機號碼或全名..."
+      value="{{ search_query }}"
+      placeholder="搜尋全部會員（Email、手機、全名）..."
       autocomplete="off"
     />
-    <button type="button" id="user-search-clear" class="search-clear-btn" title="清除搜尋">×</button>
+    <button
+      type="button"
+      id="user-search-clear"
+      class="search-clear-btn"
+      style="{% if search_query %}display: inline-flex;{% endif %}"
+      title="清除搜尋"
+    >×</button>
   </div>
 </div>
 
@@ -682,7 +682,6 @@
         </td>
       </tr>
 
-      <!-- Expandable S3 轉帳截圖列 -->
       <tr id="receipt-row-{{ user.id }}" class="receipt-expand-row" data-parent-user-id="{{ user.id }}">
         <td colspan="7" class="receipt-expand-cell">
           <div class="receipt-panel">
@@ -717,11 +716,6 @@
         </td>
       </tr>
       {% endfor %}
-      <tr id="search-empty-row" style="display: none;">
-        <td colspan="7" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
-          找不到符合搜尋關鍵字的會員。
-        </td>
-      </tr>
     </tbody>
   </table>
 </div>
@@ -729,13 +723,13 @@
 {% if is_paginated %}
 <div class="pagination">
   {% if page_obj.has_previous %}
-  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">← 上一頁</a>
+  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">← 上一頁</a>
   {% else %}
   <span class="page-disabled">← 上一頁</span>
   {% endif %}
   <span class="page-info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
   {% if page_obj.has_next %}
-  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">下一頁 →</a>
+  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">下一頁 →</a>
   {% else %}
   <span class="page-disabled">下一頁 →</span>
   {% endif %}
@@ -860,7 +854,6 @@
     const tbody = document.getElementById("user-table-body");
     const searchInput = document.getElementById("user-search-input");
     const searchClearBtn = document.getElementById("user-search-clear");
-    const searchEmptyRow = document.getElementById("search-empty-row");
     const sortBtn = document.getElementById("sort-remaining-btn");
     const sortIcon = document.getElementById("sort-remaining-icon");
 
@@ -868,46 +861,47 @@
       return tbody.querySelector(`tr.receipt-expand-row[data-parent-user-id="${userId}"]`);
     }
 
-    // 1. 前端即時搜尋 (Email / 手機號碼 / 全名)
-    function applySearchFilter() {
-      const keyword = (searchInput.value || "").trim().toLowerCase();
-      searchClearBtn.style.display = keyword ? "inline-flex" : "none";
+    let searchTimer = null;
 
-      const rows = Array.from(tbody.querySelectorAll("tr.user-row"));
-      if (rows.length === 0) return;
-
-      let visibleCount = 0;
-      rows.forEach((row) => {
-        const email = row.dataset.email || "";
-        const phone = row.dataset.phone || "";
-        const fullname = row.dataset.fullname || "";
-        const matched = !keyword || email.includes(keyword) || phone.includes(keyword) || fullname.includes(keyword);
-
-        row.style.display = matched ? "" : "none";
-        const expandRow = getExpandRowForUser(row.dataset.userId);
-        if (expandRow && !matched) {
-          expandRow.classList.remove("is-open");
-        }
-        if (matched) visibleCount++;
-      });
-
-      if (searchEmptyRow) {
-        searchEmptyRow.style.display = visibleCount === 0 ? "" : "none";
+    function navigateWithQuery(keyword) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("page");
+      if (keyword) {
+        url.searchParams.set("q", keyword);
+      } else {
+        url.searchParams.delete("q");
       }
+      window.location.href = url.toString();
     }
 
     if (searchInput) {
-      searchInput.addEventListener("input", applySearchFilter);
-    }
-    if (searchClearBtn) {
-      searchClearBtn.addEventListener("click", () => {
-        searchInput.value = "";
-        applySearchFilter();
-        searchInput.focus();
+      searchInput.addEventListener("input", () => {
+        const keyword = searchInput.value.trim();
+        searchClearBtn.style.display = keyword ? "inline-flex" : "none";
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          navigateWithQuery(keyword);
+        }, 350);
+      });
+
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          clearTimeout(searchTimer);
+          navigateWithQuery(searchInput.value.trim());
+        }
       });
     }
 
-    // 2. 點擊「訂閱到期日」切換剩餘天數排序（升冪：少到多 <-> 降冪：多到少）
+    if (searchClearBtn) {
+      searchClearBtn.addEventListener("click", () => {
+        clearTimeout(searchTimer);
+        searchInput.value = "";
+        searchClearBtn.style.display = "none";
+        navigateWithQuery("");
+      });
+    }
+
     let sortDirection = null;
 
     if (sortBtn) {
@@ -934,9 +928,9 @@
 
         rows.forEach((row) => {
           const expandRow = getExpandRowForUser(row.dataset.userId);
-          tbody.insertBefore(row, searchEmptyRow);
+          tbody.appendChild(row);
           if (expandRow) {
-            tbody.insertBefore(expandRow, searchEmptyRow);
+            tbody.appendChild(expandRow);
           }
         });
       });
