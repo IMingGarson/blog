@@ -487,6 +487,15 @@ class ReverifyOTPAPIView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if user.is_email_verified and user.is_phone_verified:
+            return Response(
+                {
+                    "stage": "驗證環節",
+                    "error": "已驗證成功，請直接登入",
+                },
+                status=status.HTTP_200_OK,
+            )
+
         if not user.is_google_oauth and user.phone_number != phone_number:
             return Response(
                 {

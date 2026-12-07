@@ -240,6 +240,33 @@ class InternalUserListView(AdminRequiredMixin, ListView):
                 else:
                     u.remaining_days = -int(abs(diff.total_seconds()) // 86400)
 
+        base_qs = User.objects.filter(is_superuser=False)
+
+        community_subscribers_count = (
+            base_qs.filter(
+                is_subscriber=True,
+                community_code__isnull=False,
+            )
+            .exclude(community_code="")
+            .count()
+        )
+
+        article_subscribers_count = (
+            base_qs.filter(
+                is_subscriber=True,
+            )
+            .filter(Q(community_code__isnull=True) | Q(community_code=""))
+            .count()
+        )
+
+        total_subscribers_count = (
+            article_subscribers_count + community_subscribers_count
+        )
+
+        context["total_subscribers_count"] = total_subscribers_count
+        context["article_subscribers_count"] = article_subscribers_count
+        context["community_subscribers_count"] = community_subscribers_count
+
         return context
 
 

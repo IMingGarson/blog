@@ -34,7 +34,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         email_list = value.split("@")
         account = email_list[0]
         domain = email_list[-1].lower()
-        if not account or domain not in ["gmail.com", "hotmail.com"]:
+        if not account or domain not in [
+            "gmail.com",
+            "hotmail.com",
+            "yahoo.com.tw",
+            "yahoo.com",
+            "kimo.com",
+        ]:
             raise serializers.ValidationError("目前僅開放 Gmail 與 Hotmail 信箱註冊。")
 
         if User.objects.filter(email=f"{account}@{domain}").exists():

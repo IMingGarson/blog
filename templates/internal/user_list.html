@@ -74,6 +74,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     min-height: 38px;
     padding: 7px 14px;
     border-radius: 8px;
@@ -94,6 +95,11 @@
     background-color: var(--text-main);
     color: white;
     border-color: var(--text-main);
+  }
+  .filter-count {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.85;
   }
 
   /* 右側搜尋框 */
@@ -511,9 +517,18 @@
 
 <div class="filter-toolbar">
   <div class="filter-bar">
-    <a href="?" class="filter-btn {% if not current_filter %}active{% endif %}">全部會員</a>
-    <a href="?filter=article" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">文章訂閱者</a>
-    <a href="?filter=community" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">社群訂閱者</a>
+    <a href="?" class="filter-btn {% if not current_filter %}active{% endif %}">
+      <span>全部會員</span>
+      <span class="filter-count">({{ total_subscribers_count|default:0 }})</span>
+    </a>
+    <a href="?filter=article" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">
+      <span>文章訂閱者</span>
+      <span class="filter-count">({{ article_subscribers_count|default:0 }})</span>
+    </a>
+    <a href="?filter=community" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">
+      <span>社群訂閱者</span>
+      <span class="filter-count">({{ community_subscribers_count|default:0 }})</span>
+    </a>
   </div>
 
   <div class="search-box">
