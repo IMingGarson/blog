@@ -14,6 +14,15 @@ from users.services import generate_community_promo_code
 User = get_user_model()
 
 
+ALLOWED_EMAIL_DOMAINS = {
+    "gmail.com",
+    "hotmail.com",
+    "yahoo.com.tw",
+    "yahoo.com",
+    "kimo.com",
+}
+
+
 class UserRegistrationSerializer(serializers.ModelSerializer):
     """
     外部使用者的註冊 Serializer
@@ -30,38 +39,30 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         fields = ["email", "username", "phone_number", "password"]
 
     def validate_email(self, value):
-        """業務與資安防護：限定網域，並明確阻擋重複註冊"""
-        email_list = value.split("@")
-        account = email_list[0]
-        domain = email_list[-1].lower()
-        if not account or domain not in [
-            "gmail.com",
-            "hotmail.com",
-            "yahoo.com.tw",
-            "yahoo.com",
-            "kimo.com",
-        ]:
-            raise serializers.ValidationError("目前僅開放 Gmail 與 Hotmail 信箱註冊。")
+        normalized = (value or "").strip().lower()
+        parts = normalized.split("@")
+        if len(parts) != 2 or not parts[0] or parts[1] not in ALLOWED_EMAIL_DOMAINS:
+            raise serializers.ValidationError("目前僅開放指定信箱網域註冊。")
 
-        if User.objects.filter(email=f"{account}@{domain}").exists():
+        if User.objects.filter(email=normalized).exists():
             raise serializers.ValidationError("此信箱已被註冊。")
 
-        return value
+        return normalized
 
     def validate_phone_number(self, value):
-        """資料一致性與資安防護：嚴格檢查格式，並明確阻擋重複註冊"""
-        if not re.match(r"^09\d{8}$", value):
+        cleaned = (value or "").strip()
+        if not re.match(r"^09\d{8}$", cleaned):
             raise serializers.ValidationError(
                 "手機門號格式錯誤，請輸入 09 開頭的 10 碼數字。"
             )
 
-        if User.objects.filter(phone_number=value).exists():
+        if User.objects.filter(phone_number=cleaned).exists():
             raise serializers.ValidationError("此手機門號已被註冊。")
 
-        return value
+        return cleaned
 
     def create(self, validated_data):
-        validated_data["password"] = make_password(validated_data.get("password"))
+        validated_data["password"] = make_password(validated_data["password"])
         validated_data["is_email_verified"] = False
         validated_data["is_phone_verified"] = False
         validated_data["is_subscriber"] = False

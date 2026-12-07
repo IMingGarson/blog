@@ -30,6 +30,9 @@ from google.oauth2 import id_token
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 # ==========================================
@@ -165,17 +168,29 @@ class GoogleOAuthLoginAPIView(APIView):
 
 class RegisterAPIView(APIView):
     permission_classes = []
-    # throttle_classes = [RegisterThrottle]
 
     @transaction.atomic
     def post(self, request):
         serializer = UserRegistrationSerializer(data=request.data)
         if serializer.is_valid():
-            _ = serializer.save()
+            user = serializer.save()
+            logger.info(
+                "Register 201: email=%s phone=%s user_id=%s",
+                user.email,
+                user.phone_number,
+                user.pk,
+            )
             return Response(
                 {"message": "註冊成功，請前往驗證信箱與手機門號。"},
                 status=status.HTTP_201_CREATED,
             )
+
+        logger.warning(
+            "Register 400: email=%s phone=%s errors=%s",
+            request.data.get("email"),
+            request.data.get("phone_number"),
+            serializer.errors,
+        )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -204,7 +219,6 @@ class RequestOTPAPIView(APIView):
     """
 
     permission_classes = []
-    # throttle_classes = [OTPRequestThrottle]
 
     @transaction.atomic
     def post(self, request):
@@ -212,12 +226,22 @@ class RequestOTPAPIView(APIView):
         phone_number = (request.data.get("phone_number") or "").strip()
 
         if not email or not phone_number:
+            logger.warning(
+                "RequestOTP 400 missing fields: email=%s phone=%s",
+                email,
+                phone_number,
+            )
             return Response(
                 {"error": "必須同時提供信箱與手機門號"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not re.match(r"^09\d{8}$", phone_number):
+            logger.warning(
+                "RequestOTP 400 invalid phone: email=%s phone=%s",
+                email,
+                phone_number,
+            )
             return Response(
                 {"error": "手機門號格式錯誤，請輸入 09 開頭的 10 碼數字。"},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -225,43 +249,28 @@ class RequestOTPAPIView(APIView):
 
         user = User.objects.filter(email=email).first()
         if not user:
+            logger.warning(
+                "RequestOTP 404 user not found: email=%s phone=%s",
+                email,
+                phone_number,
+            )
             return Response(
                 {"error": "信箱有誤"},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if not user.is_google_oauth and user.phone_number != phone_number:
+        if user.phone_number != phone_number:
+            logger.warning(
+                "RequestOTP 404 phone mismatch: email=%s input_phone=%s db_phone=%s",
+                email,
+                phone_number,
+                user.phone_number,
+            )
             return Response(
                 {"error": "手機號碼有誤。"},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if user.is_email_verified and user.is_phone_verified:
-            return Response(
-                {"error": "此帳號已經完成雙重驗證。"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Google OAuth 帳號尚未綁定手機時，綁定使用者輸入的門號
-        if user.is_google_oauth and not user.phone_number:
-            if (
-                User.objects.exclude(pk=user.pk)
-                .filter(phone_number=phone_number)
-                .exists()
-            ):
-                return Response(
-                    {"error": "此手機門號已被其他帳號綁定。"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            user.phone_number = phone_number
-            user.save(update_fields=["phone_number"])
-        elif user.phone_number and user.phone_number != phone_number:
-            return Response(
-                {"error": "手機號碼有誤。"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        target_phone = user.phone_number or phone_number
         skip_email_otp = user.is_google_oauth or user.is_email_verified
         email_sent = True
         sms_sent = True
@@ -278,9 +287,16 @@ class RequestOTPAPIView(APIView):
             VerificationCode.objects.create(
                 user=user, target_type="PHONE", code=phone_code
             )
-            sms_sent = send_sns_otp_sms(phone_number=target_phone, code=phone_code)
+            sms_sent = send_sns_otp_sms(phone_number=phone_number, code=phone_code)
 
         if not email_sent or not sms_sent:
+            logger.warning(
+                "RequestOTP 500 verify code issue: email=%s phone_number=%s email_sent=%s sms_sent=%s",
+                email,
+                phone_number,
+                str(email_sent),
+                str(sms_sent),
+            )
             return Response(
                 {"error": "驗證碼發送部分失敗，請稍後再試或聯繫客服。"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

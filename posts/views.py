@@ -195,6 +195,9 @@ class InternalUserListView(AdminRequiredMixin, ListView):
                 "is_active",
                 "is_subscriber",
                 "subscription_end_date",
+                "is_email_verified",
+                "is_phone_verified",
+                "is_google_oauth",
                 "community_code",
                 "community_name",
                 "community_seq",
@@ -204,16 +207,24 @@ class InternalUserListView(AdminRequiredMixin, ListView):
             .order_by("-date_joined")
         )
 
+        now = timezone.now()
+        active_sub_q = Q(is_subscriber=True) & (
+            Q(subscription_end_date__isnull=True) | Q(subscription_end_date__gte=now)
+        )
+        article_verified_q = Q(is_email_verified=True, is_phone_verified=True) | Q(
+            is_google_oauth=True, is_phone_verified=True
+        )
+        community_subscribers_q = (
+            active_sub_q & Q(community_code__isnull=False) & ~Q(community_code="")
+        )
+
         current_filter = self.request.GET.get("filter", "")
         if current_filter == "article":
-            queryset = queryset.filter(is_subscriber=True).filter(
-                Q(community_code__isnull=True) | Q(community_code="")
+            queryset = queryset.filter(article_verified_q).exclude(
+                community_subscribers_q
             )
         elif current_filter == "community":
-            queryset = queryset.filter(
-                is_subscriber=True,
-                community_code__isnull=False,
-            ).exclude(community_code="")
+            queryset = queryset.filter(community_subscribers_q)
 
         return queryset
 
