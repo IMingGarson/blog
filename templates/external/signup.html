@@ -50,7 +50,7 @@
         </div>
         <div>
           <label class="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5"
-            >Email (僅限 gmail / hotmail)</label
+            >Email (僅限 gmail / hotmail / yahoo)</label
           >
           <input
             type="email"
@@ -337,7 +337,7 @@
             const data = await res.json();
 
             if (res.ok) {
-              alert("驗證成功！請登入。");
+              alert("驗證成功，將為您自動登入");
               window.location.href = "/login";
             } else {
               throw new Error(data.error || JSON.stringify(data));

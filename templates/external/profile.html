@@ -282,14 +282,11 @@
             id="pending-review-message"
             class="text-amber-900 text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words"
           >
-            {{
-            pending_message|default:"您已送出轉帳與訂閱申請，請耐心等待管理員確認款項與開立發票，完成後將為您開通權限。"
-            }}
+            {{pending_message|default:"您已送出轉帳與訂閱申請，請耐心等待管理員確認款項與開立發票，完成後將為您開通權限。"}}
           </p>
           {% if pending_payment %}
           <div class="text-xs text-amber-800 pt-1">
-            轉帳金額：NT$ {{ pending_payment.amount|floatformat:0
-            }}｜轉帳後五碼：{{ pending_payment.account_last_5 }}
+            轉帳金額：NT$ {{ pending_payment.amount|floatformat:0}}｜轉帳後五碼：{{ pending_payment.account_last_5 }}
           </div>
           {% endif %}
           <div

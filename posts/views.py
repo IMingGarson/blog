@@ -310,14 +310,18 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
 
             if pending_payment:
                 period = pending_payment.subscription_period
-                add_days = SUB_PERIOD_MAP.get(period, 1)
+                add_days = SUB_PERIOD_MAP.get(period, 1) + 1
                 base_time = (
                     user.subscription_end_date
                     if user.subscription_end_date and user.subscription_end_date > now
                     else now
                 )
                 user.is_subscriber = True
-                user.community_seq = last_seq + 1
+                user.community_seq = (
+                    last_seq + 1
+                    if pending_payment.is_community and user.community_code
+                    else None
+                )
                 user.subscription_end_date = base_time + timedelta(days=add_days)
                 user.save(
                     update_fields=[
@@ -340,10 +344,13 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
                 else ""
             )
             subject = "【Timmy 部落格】會員升級通知"
+            community_number = last_seq + 1
+            community_fullname = f"{community_number}-{user.username}"
             community_section = (
                 f"【專屬社群加入方式】\n"
                 f"您的專屬驗證碼為：{user.community_code}\n"
                 f"請攜帶此驗證碼私訊 IG 粉專，我們將協助您加入會員專屬社群。\n\n"
+                f"系統自動分派給您的順位為：{community_number}。\n當管理員邀請您加入群組後，請將您的使用者名稱改為：「{community_fullname}」方便管理員辨識\n\n"
                 if pending_payment.is_community and user.community_code
                 else "\n\n"
             )
