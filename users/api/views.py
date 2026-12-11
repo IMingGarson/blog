@@ -16,6 +16,7 @@ from .serializers import (
     ConfirmPasswordResetSerializer,
     VerifyPasswordResetOTPSerializer,
     RequestPasswordResetOTPSerializer,
+    ProfileUsernameUpdateSerializer,
 )
 from users.services import (
     send_sns_otp_sms,
@@ -1136,3 +1137,29 @@ class ConfirmPasswordResetAPIView(APIView):
             {"message": "密碼設定完成，請回到登入頁重新登入。"},
             status=status.HTTP_200_OK,
         )
+
+
+class ProfileUsernameAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def patch(self, request):
+        serializer = ProfileUsernameUpdateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        new_username = serializer.validated_data["username"]
+        user = request.user
+        user.username = new_username
+        user.save(update_fields=["username"])
+
+        return Response(
+            {
+                "message": "使用者名稱已更新。",
+                "username": user.username,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request):
+        return self.patch(request)

@@ -23,6 +23,7 @@ from users.api.views import (
     VerifyPasswordResetOTPAPIView,
     ConfirmPasswordResetAPIView,
     ReverifyOTPAPIView,
+    ProfileUsernameAPIView,
     # OTPTestAPIView,
 )
 
@@ -86,5 +87,10 @@ urlpatterns = [
         name="api_confirm_password_reset",
     ),
     path("api/users/reverify-otp", ReverifyOTPAPIView.as_view(), name="reverify_otp"),
+    path(
+        "api/users/profile/username",
+        ProfileUsernameAPIView.as_view(),
+        name="update_username",
+    ),
     # path("api/users/sms_test", OTPTestAPIView.as_view(), name="test-sms"),
 ]

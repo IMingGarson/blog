@@ -102,9 +102,8 @@ class OTPVerificationSerializer(serializers.Serializer):
         return attrs
 
 
-COMMUNITY_NAME_REGEX = re.compile(
-    r"^(?![\u3000\uff00-\uffff])[\x20-\x7e\u4e00-\u9fff]{1,15}$"
-)
+USERNAME_REGEX = re.compile(r"^(?![\u3000\uff00-\uffff])[\x20-\x7e]{1,15}$")
+COMMUNITY_NAME_REGEX = re.compile(r"^(?![\u3000\uff00-\uffff])[\x20-\x7e]{1,15}$")
 ALLOWED_AMOUNTS = {
     (True, SubscriptionPeriod.MONTHLY): 1199,
     (True, SubscriptionPeriod.YEARLY): 13999,
@@ -296,3 +295,16 @@ class ConfirmPasswordResetSerializer(serializers.Serializer):
                 {"confirm_password": "兩次輸入的新密碼不一致。"}
             )
         return attrs
+
+
+class ProfileUsernameUpdateSerializer(serializers.Serializer):
+    username = serializers.CharField(required=True, allow_blank=False, max_length=15)
+
+    def validate_username(self, value):
+        if not isinstance(value, str) or not value:
+            raise serializers.ValidationError("使用者名稱為必填，限 1～15 個字元。")
+        if not USERNAME_REGEX.match(value):
+            raise serializers.ValidationError(
+                "使用者名稱限 1～15 個字元，可含半形空白與特殊符號，不可使用全形字元或 Emoji。"
+            )
+        return value
