@@ -102,8 +102,12 @@ class OTPVerificationSerializer(serializers.Serializer):
         return attrs
 
 
-USERNAME_REGEX = re.compile(r"^(?![\u3000\uff00-\uffff])[\x20-\x7e]{1,15}$")
-COMMUNITY_NAME_REGEX = re.compile(r"^(?![\u3000\uff00-\uffff])[\x20-\x7e]{1,15}$")
+USERNAME_REGEX = re.compile(
+    r"^(?![\u3000\uff00-\uffef])[\x20-\x7e\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,15}$"
+)
+COMMUNITY_NAME_REGEX = re.compile(
+    r"^(?![\u3000\uff00-\uffef])[\x20-\x7e\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,15}$"
+)
 ALLOWED_AMOUNTS = {
     (True, SubscriptionPeriod.MONTHLY): 1199,
     (True, SubscriptionPeriod.YEARLY): 13999,
