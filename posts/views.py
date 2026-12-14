@@ -1,11 +1,20 @@
 from django.db import transaction
-from django.db.models import Max
 from rest_framework import viewsets, permissions
 from posts.models import Post, S3URL
 from users.models import User, SubscriptionPayment, SubscriptionPeriod, TransferReceipt
 from .serializers import PostSerializer
 from rest_framework import status
-from django.db.models import Prefetch, Q
+from django.db.models import (
+    Case,
+    Exists,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Value,
+    When,
+)
+from django.utils import timezone
 from django.views.generic import TemplateView, ListView, DetailView
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.utils.decorators import method_decorator
@@ -15,7 +24,6 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from django.views.decorators.cache import never_cache
-from django.utils import timezone
 from datetime import timedelta
 from django.core.cache import cache
 from types import SimpleNamespace
@@ -31,6 +39,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 POST_CACHE_TTL = 60 * 60 * 72
 SUB_PERIOD_MAP = {
     SubscriptionPeriod.MONTHLY: 30,
+    SubscriptionPeriod.TRIMONTHLY: 90,
     SubscriptionPeriod.YEARLY: 365,
 }
 POST_LIST_CACHE_KEY = "external:post_list:published"
@@ -185,6 +194,39 @@ class InternalUserListView(AdminRequiredMixin, ListView):
             to_attr="receipts",
         )
 
+        now = timezone.now()
+        active_sub_q = Q(is_subscriber=True) & (
+            Q(subscription_end_date__isnull=True) | Q(subscription_end_date__gte=now)
+        )
+        article_verified_q = Q(is_email_verified=True, is_phone_verified=True) | Q(
+            is_google_oauth=True, is_phone_verified=True
+        )
+
+        # 最新一筆付款為 PENDING 的子查詢條件
+        newest_payment_qs = SubscriptionPayment.objects.filter(
+            user=OuterRef("pk")
+        ).order_by("-created_at")
+        has_pending_payment_q = Exists(
+            newest_payment_qs.filter(status=SubscriptionPayment.Status.PENDING)
+        )
+
+        # 社群訂閱者：包含已生效社群訂閱者，以及尚未給權限（最新付款 PENDING）的社群訂閱者
+        community_subscribers_q = (
+            active_sub_q & Q(community_code__isnull=False) & ~Q(community_code="")
+        ) | (
+            ~Q(is_subscriber=True)
+            & has_pending_payment_q
+            & (
+                Q(community_code__isnull=False) & ~Q(community_code="")
+                | Exists(
+                    newest_payment_qs.filter(
+                        status=SubscriptionPayment.Status.PENDING,
+                        is_community=True,
+                    )
+                )
+            )
+        )
+
         queryset = (
             User.objects.filter(is_superuser=False)
             .only(
@@ -204,27 +246,49 @@ class InternalUserListView(AdminRequiredMixin, ListView):
                 "date_joined",
             )
             .prefetch_related(latest_payments, receipts_prefetch)
-            .order_by("-date_joined")
-        )
-
-        now = timezone.now()
-        active_sub_q = Q(is_subscriber=True) & (
-            Q(subscription_end_date__isnull=True) | Q(subscription_end_date__gte=now)
-        )
-        article_verified_q = Q(is_email_verified=True, is_phone_verified=True) | Q(
-            is_google_oauth=True, is_phone_verified=True
-        )
-        community_subscribers_q = (
-            active_sub_q & Q(community_code__isnull=False) & ~Q(community_code="")
         )
 
         current_filter = self.request.GET.get("filter", "")
+        only_ungranted = self.request.GET.get("ungranted") == "1"
+        seq_sort = (self.request.GET.get("seq_sort") or "asc").lower()
+        if seq_sort not in ("asc", "desc"):
+            seq_sort = "asc"
+
         if current_filter == "article":
-            queryset = queryset.filter(article_verified_q).exclude(
-                community_subscribers_q
+            queryset = (
+                queryset.filter(article_verified_q)
+                .exclude(
+                    active_sub_q
+                    & Q(community_code__isnull=False)
+                    & ~Q(community_code="")
+                )
+                .order_by("-date_joined")
             )
         elif current_filter == "community":
             queryset = queryset.filter(community_subscribers_q)
+            if only_ungranted:
+                queryset = queryset.filter(
+                    ~Q(is_subscriber=True) & has_pending_payment_q
+                )
+
+            # 有 community_seq 排在前面（group=0），尚未升級/無 seq 排在後面（group=1）
+            queryset = queryset.annotate(
+                seq_group=Case(
+                    When(community_seq__isnull=False, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            )
+            if seq_sort == "desc":
+                queryset = queryset.order_by(
+                    "seq_group", "-community_seq", "-date_joined"
+                )
+            else:
+                queryset = queryset.order_by(
+                    "seq_group", "community_seq", "-date_joined"
+                )
+        else:
+            queryset = queryset.order_by("-date_joined")
 
         search_query = (self.request.GET.get("q") or "").strip()
         if search_query:
@@ -617,8 +681,10 @@ class InternalSendPaymentReminderAPIView(AdminRequiredMixin, APIView):
 
         price_map = {
             (True, SubscriptionPeriod.MONTHLY): 1199,
+            (True, SubscriptionPeriod.TRIMONTHLY): 3597,
             (True, SubscriptionPeriod.YEARLY): 13999,
             (False, SubscriptionPeriod.MONTHLY): 299,
+            (False, SubscriptionPeriod.TRIMONTHLY): 897,
             (False, SubscriptionPeriod.YEARLY): 3299,
         }
         amount = (
@@ -628,7 +694,12 @@ class InternalSendPaymentReminderAPIView(AdminRequiredMixin, APIView):
         )
 
         plan_name = "社群訂閱" if is_community else "文章訂閱"
-        period_label = "一年" if period == SubscriptionPeriod.YEARLY else "一個月"
+        if period == SubscriptionPeriod.YEARLY:
+            period_label = "一年"
+        elif period == SubscriptionPeriod.TRIMONTHLY:
+            period_label = "三個月"
+        else:
+            period_label = "一個月"
 
         fullname = (
             (latest_payment.customer_fullname if latest_payment else "")
@@ -658,6 +729,7 @@ class InternalSendPaymentReminderAPIView(AdminRequiredMixin, APIView):
             f"{end_date_line}\n"
             f"{community_line}\n\n"
             f"・匯款銀行：中國信託商業銀行 (822)\n"
+            f"・匯款戶名：踢思數位文創有限公司\n"
             f"・銀行帳號：370541000875\n\n"
             f"若您需繼續續約，請至帳號頁面填寫資訊後轉帳。\n"
             f"https://timmycapital.com.tw/profile\n\n"

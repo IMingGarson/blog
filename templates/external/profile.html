@@ -344,31 +344,38 @@
                 class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2"
                 >選擇訂閱期間</span
               >
-              <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <div class="grid grid-cols-3 gap-2 sm:gap-3">
                 <button
                   type="button"
                   data-period="1"
-                  class="period-btn min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap"
+                  class="period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap"
                 >
                   一個月
                 </button>
                 <button
                   type="button"
+                  data-period="3"
+                  class="period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap"
+                >
+                  三個月
+                </button>
+                <button
+                  type="button"
                   data-period="2"
-                  class="period-btn min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap"
+                  class="period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap"
                 >
                   一年
                 </button>
               </div>
             </div>
 
-            <!-- Highlight 金額與訂閱期間 -->
+            <!-- Highlight 金額與訂閱期間（金額置入「目前選定方案」框框內並 Highlight） -->
             <div
               class="mb-5 sm:mb-6 p-4 sm:p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4"
             >
               <div class="min-w-0">
                 <span
-                  class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-200 text-amber-900 mb-1.5"
+                  class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-200/90 text-amber-950 mb-1.5"
                 >
                   目前選定方案
                 </span>
@@ -378,30 +385,18 @@
                 >
                   訂閱社群 · 一個月
                 </div>
-                <p class="text-xs text-gray-600 mt-1 leading-relaxed">
-                  參考費率：社群
-                  <span class="whitespace-nowrap">1,199/月</span>、<span
-                    class="whitespace-nowrap"
-                    >13,999/年</span
-                  >｜文章 <span class="whitespace-nowrap">299/月</span>、<span
-                    class="whitespace-nowrap"
-                    >3,299/年</span
-                  >
-                </p>
               </div>
 
               <div
-                class="flex items-baseline justify-between sm:block sm:text-right pt-2.5 sm:pt-0 border-t sm:border-t-0 border-amber-200/80 shrink-0"
+                class="flex items-center justify-between sm:justify-end gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-amber-200/80 border border-amber-400/70 shadow-2xs shrink-0"
               >
-                <div class="text-xs font-semibold text-amber-800">
-                  應轉帳金額
-                </div>
-                <div
+                <span class="text-xs font-bold text-amber-950">方案金額</span>
+                <span
                   id="highlight-amount"
-                  class="text-xl sm:text-2xl font-black text-amber-950 tracking-tight whitespace-nowrap sm:mt-0.5"
+                  class="text-lg sm:text-2xl font-black text-amber-950 tracking-tight whitespace-nowrap underline decoration-amber-500/80 decoration-2 underline-offset-4"
                 >
                   NT$ 1,199
-                </div>
+                </span>
               </div>
             </div>
 
@@ -412,6 +407,7 @@
               <p class="font-semibold text-gray-800">
                 匯款銀行：中國信託商業銀行 (822)
               </p>
+              <p class="font-semibold text-gray-800">匯款戶名：踢思數位文創有限公司</p>
               <p class="font-semibold text-gray-800">銀行帳號：370541000875</p>
               <p
                 id="transfer-instruction"
@@ -641,6 +637,12 @@
             periodLabel: "一個月",
             planLabel: "訂閱社群",
           },
+          3: {
+            amount: 3597,
+            text: "3,597",
+            periodLabel: "三個月",
+            planLabel: "訂閱社群",
+          },
           2: {
             amount: 13999,
             text: "13,999",
@@ -653,6 +655,12 @@
             amount: 299,
             text: "299",
             periodLabel: "一個月",
+            planLabel: "訂閱文章",
+          },
+          3: {
+            amount: 897,
+            text: "897",
+            periodLabel: "三個月",
             planLabel: "訂閱文章",
           },
           2: {
@@ -679,7 +687,7 @@
         mobileBarcodeRegex: /^\/[0-9A-Z.+\-]{7}$/,
         companyNameMaxLen: 100,
         taxIdRegex: /^\d{8}$/,
-        validPeriods: [1, 2],
+        validPeriods: [1, 2, 3],
         validInvoiceTypes: [2, 3],
       };
 
@@ -760,7 +768,7 @@
             payload.subscription_period,
           )
         ) {
-          return "訂閱週期僅支援一個月或一年。";
+          return "訂閱週期僅支援一個月、三個月或一年。";
         }
 
         if (
@@ -1139,10 +1147,10 @@
             const p = Number(btn.dataset.period);
             if (p === selectedPeriod) {
               btn.className =
-                "period-btn min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap";
+                "period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap";
             } else {
               btn.className =
-                "period-btn min-h-[44px] py-2.5 px-3 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap";
+                "period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap";
             }
           });
 
@@ -1172,7 +1180,10 @@
 
         periodButtons.forEach((btn) => {
           btn.addEventListener("click", () => {
-            selectedPeriod = Number(btn.dataset.period) === 2 ? 2 : 1;
+            const periodVal = Number(btn.dataset.period);
+            selectedPeriod = PAYLOAD_CONSTRAINTS.validPeriods.includes(periodVal)
+              ? periodVal
+              : 1;
             syncSelectionUI();
           });
         });

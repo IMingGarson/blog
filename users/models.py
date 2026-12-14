@@ -136,6 +136,7 @@ class UserInvoiceProfile(models.Model):
 
 class SubscriptionPeriod(models.IntegerChoices):
     MONTHLY = 1, "一個月"
+    TRIMONTHLY = 3, "三個月"
     YEARLY = 2, "一年"
 
 

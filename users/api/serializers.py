@@ -110,8 +110,10 @@ COMMUNITY_NAME_REGEX = re.compile(
 )
 ALLOWED_AMOUNTS = {
     (True, SubscriptionPeriod.MONTHLY): 1199,
+    (True, SubscriptionPeriod.TRIMONTHLY): 3597,
     (True, SubscriptionPeriod.YEARLY): 13999,
     (False, SubscriptionPeriod.MONTHLY): 299,
+    (False, SubscriptionPeriod.TRIMONTHLY): 897,
     (False, SubscriptionPeriod.YEARLY): 3299,
 }
 
@@ -171,8 +173,14 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
         return cleaned
 
     def validate_subscription_period(self, value):
-        if value not in (SubscriptionPeriod.MONTHLY, SubscriptionPeriod.YEARLY):
-            raise serializers.ValidationError("訂閱週期僅支援一個月 (1) 或一年 (2)。")
+        if value not in (
+            SubscriptionPeriod.MONTHLY,
+            SubscriptionPeriod.TRIMONTHLY,
+            SubscriptionPeriod.YEARLY,
+        ):
+            raise serializers.ValidationError(
+                "訂閱週期僅支援一個月 (1)、三個月 (3) 或一年 (2)。"
+            )
         return value
 
     def validate_invoice_type(self, value):

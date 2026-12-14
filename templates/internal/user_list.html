@@ -102,6 +102,33 @@
     opacity: 0.85;
   }
 
+  .ungranted-filter-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: #f8fafc;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .ungranted-filter-label:hover {
+    border-color: var(--text-main);
+  }
+  .ungranted-filter-label input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--text-main);
+    cursor: pointer;
+  }
+
   .search-box {
     position: relative;
     display: flex;
@@ -206,6 +233,19 @@
   .sort-icon {
     font-size: 11px;
     opacity: 0.75;
+  }
+
+  .seq-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
   }
 
   .row-suspended {
@@ -429,6 +469,8 @@
     border-top: 1px solid var(--border-color);
     font-size: 13px;
     font-weight: 500;
+    gap: 12px;
+    flex-wrap: wrap;
   }
   .page-link {
     color: var(--text-muted);
@@ -437,6 +479,36 @@
     white-space: nowrap;
   }
   .page-link:hover { color: var(--text-main); }
+  .page-numbers {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .page-num-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .page-num-link:hover {
+    border-color: var(--text-main);
+  }
+  .page-num-link.is-active {
+    background-color: var(--text-main);
+    color: #ffffff;
+    border-color: var(--text-main);
+  }
   .page-disabled { color: #d1d5db; white-space: nowrap; }
   .page-info { color: var(--text-muted); }
 
@@ -463,6 +535,10 @@
       gap: 6px;
     }
     .filter-btn {
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+    .ungranted-filter-label {
       padding: 6px 11px;
       font-size: 12px;
     }
@@ -522,6 +598,13 @@
       <span>社群訂閱者</span>
       <span class="filter-count">({{ community_subscribers_count|default:0 }})</span>
     </a>
+
+    {% if current_filter == 'community' %}
+    <label class="ungranted-filter-label" for="ungranted-only-checkbox">
+      <input type="checkbox" id="ungranted-only-checkbox" />
+      <span>尚未給權限</span>
+    </label>
+    {% endif %}
   </div>
 
   <div class="search-box">
@@ -544,9 +627,17 @@
 </div>
 
 <div class="table-responsive">
-  <table class="admin-table" id="user-admin-table">
+  <table class="admin-table" id="user-admin-table" data-current-filter="{{ current_filter|default:'' }}">
     <thead>
       <tr>
+        {% if current_filter == 'community' %}
+        <th>
+          <button type="button" id="sort-community-seq-btn" class="sort-th-btn is-sorted" title="點擊切換排序">
+            <span>社群編號</span>
+            <span id="sort-community-seq-icon" class="sort-icon">↑</span>
+          </button>
+        </th>
+        {% endif %}
         <th>帳號</th>
         <th>訂閱狀態</th>
         <th>最新轉帳與發票資訊</th>
@@ -572,7 +663,21 @@
         data-phone="{{ user.phone_number|default:''|lower }}"
         data-fullname="{{ resolved_fullname|lower }}"
         data-remaining-days="{% if user.subscription_end_date and user.remaining_days is not None %}{{ user.remaining_days }}{% endif %}"
+        data-community-seq="{% if user.community_seq is not None %}{{ user.community_seq }}{% endif %}"
+        data-is-upgraded="{% if user.is_subscriber and user.community_seq is not None %}1{% else %}0{% endif %}"
+        data-latest-payment-status="{{ latest_payment.status|default:'' }}"
+        data-is-subscriber="{% if user.is_subscriber %}1{% else %}0{% endif %}"
       >
+        {% if current_filter == 'community' %}
+        <td>
+          {% if user.community_seq is not None %}
+            <span class="seq-badge">{{ user.community_seq }}</span>
+          {% else %}
+            <span class="badge badge-gray">尚未升級</span>
+          {% endif %}
+        </td>
+        {% endif %}
+
         <td>
           <div class="user-info">
             <span class="user-email">{{ user.email }}</span>
@@ -683,7 +788,7 @@
       </tr>
 
       <tr id="receipt-row-{{ user.id }}" class="receipt-expand-row" data-parent-user-id="{{ user.id }}">
-        <td colspan="7" class="receipt-expand-cell">
+        <td colspan="{% if current_filter == 'community' %}8{% else %}7{% endif %}" class="receipt-expand-cell">
           <div class="receipt-panel">
             <div class="receipt-panel-title">S3 轉帳截圖紀錄（{{ user.email }}）</div>
             {% if user.receipts %}
@@ -711,28 +816,54 @@
       {% endwith %}
       {% empty %}
       <tr id="server-empty-row">
-        <td colspan="7" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
+        <td colspan="{% if current_filter == 'community' %}8{% else %}7{% endif %}" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
           目前沒有符合條件的會員。
         </td>
       </tr>
       {% endfor %}
+      <tr id="client-empty-row" style="display: none;">
+        <td colspan="{% if current_filter == 'community' %}8{% else %}7{% endif %}" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
+          目前沒有符合條件的會員。
+        </td>
+      </tr>
     </tbody>
   </table>
 </div>
 
 {% if is_paginated %}
-<div class="pagination">
+<div id="server-pagination" class="pagination">
   {% if page_obj.has_previous %}
-  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">← 上一頁</a>
+  <a
+    href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}"
+    class="page-link js-sync-page-link"
+    data-page="{{ page_obj.previous_page_number }}"
+  >← 上一頁</a>
   {% else %}
   <span class="page-disabled">← 上一頁</span>
   {% endif %}
-  <span class="page-info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
-  {% if page_obj.has_next %}
-  <a href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">下一頁 →</a>
-  {% else %}
-  <span class="page-disabled">下一頁 →</span>
-  {% endif %}
+
+  <div class="page-numbers">
+    {% for num in page_obj.paginator.page_range %}
+      <a
+        href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ num }}"
+        class="page-num-link js-sync-page-link {% if num == page_obj.number %}is-active{% endif %}"
+        data-page="{{ num }}"
+      >{{ num }}</a>
+    {% endfor %}
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 12px;">
+    <span class="page-info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a
+      href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}"
+      class="page-link js-sync-page-link"
+      data-page="{{ page_obj.next_page_number }}"
+    >下一頁 →</a>
+    {% else %}
+    <span class="page-disabled">下一頁 →</span>
+    {% endif %}
+  </div>
 </div>
 {% endif %}
 
@@ -851,17 +982,60 @@
       });
     }
 
+    const tableEl = document.getElementById("user-admin-table");
+    const currentFilter = tableEl ? tableEl.dataset.currentFilter : "";
     const tbody = document.getElementById("user-table-body");
     const searchInput = document.getElementById("user-search-input");
     const searchClearBtn = document.getElementById("user-search-clear");
     const sortBtn = document.getElementById("sort-remaining-btn");
     const sortIcon = document.getElementById("sort-remaining-icon");
 
+    const seqSortBtn = document.getElementById("sort-community-seq-btn");
+    const seqSortIcon = document.getElementById("sort-community-seq-icon");
+    const ungrantedCheckbox = document.getElementById("ungranted-only-checkbox");
+    const clientEmptyRow = document.getElementById("client-empty-row");
+    const serverEmptyRow = document.getElementById("server-empty-row");
+
     function getExpandRowForUser(userId) {
       return tbody.querySelector(`tr.receipt-expand-row[data-parent-user-id="${userId}"]`);
     }
 
-    let searchTimer = null;
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialSeqSort = (urlParams.get("seq_sort") || "asc").toLowerCase() === "desc" ? "desc" : "asc";
+    const initialUngranted = currentFilter === "community" && urlParams.get("ungranted") === "1";
+
+    let seqSortDirection = initialSeqSort;
+    let onlyUngranted = initialUngranted;
+
+    function buildCommunityUrl({ page = null, seqSort = seqSortDirection, ungranted = onlyUngranted } = {}) {
+      const url = new URL(window.location.href);
+      if (currentFilter === "community") {
+        url.searchParams.set("seq_sort", seqSort === "desc" ? "desc" : "asc");
+        if (ungranted) {
+          url.searchParams.set("ungranted", "1");
+        } else {
+          url.searchParams.delete("ungranted");
+        }
+      }
+      if (page !== null && page !== undefined) {
+        url.searchParams.set("page", String(page));
+      } else {
+        url.searchParams.delete("page");
+      }
+      return url.toString();
+    }
+
+    function syncPaginationLinksWithCommunityState() {
+      const pageLinks = document.querySelectorAll(".js-sync-page-link");
+      pageLinks.forEach((link) => {
+        const targetPage = link.dataset.page;
+        link.href = buildCommunityUrl({
+          page: targetPage,
+          seqSort: seqSortDirection,
+          ungranted: onlyUngranted,
+        });
+      });
+    }
 
     function navigateWithQuery(keyword) {
       const url = new URL(window.location.href);
@@ -870,6 +1044,14 @@
         url.searchParams.set("q", keyword);
       } else {
         url.searchParams.delete("q");
+      }
+      if (currentFilter === "community") {
+        url.searchParams.set("seq_sort", seqSortDirection);
+        if (onlyUngranted) {
+          url.searchParams.set("ungranted", "1");
+        } else {
+          url.searchParams.delete("ungranted");
+        }
       }
       window.location.href = url.toString();
     }
@@ -902,6 +1084,100 @@
       });
     }
 
+    let searchTimer = null;
+
+    function applyCommunityTableState() {
+      if (currentFilter !== "community") return;
+
+      if (seqSortIcon) {
+        seqSortIcon.textContent = seqSortDirection === "asc" ? "↑" : "↓";
+      }
+      if (ungrantedCheckbox) {
+        ungrantedCheckbox.checked = onlyUngranted;
+      }
+      syncPaginationLinksWithCommunityState();
+
+      const allRows = Array.from(tbody.querySelectorAll("tr.user-row"));
+      const withSeqRows = [];
+      const unupgradedRows = [];
+
+      allRows.forEach((row) => {
+        const rawSeq = row.dataset.communitySeq;
+        const hasSeq = rawSeq !== undefined && rawSeq !== "" && !Number.isNaN(Number(rawSeq));
+        const isUpgraded = row.dataset.isUpgraded === "1";
+        if (hasSeq && isUpgraded) {
+          withSeqRows.push(row);
+        } else {
+          unupgradedRows.push(row);
+        }
+      });
+
+      withSeqRows.sort((a, b) => {
+        const seqA = Number(a.dataset.communitySeq);
+        const seqB = Number(b.dataset.communitySeq);
+        return seqSortDirection === "asc" ? seqA - seqB : seqB - seqA;
+      });
+
+      const orderedRows = [...withSeqRows, ...unupgradedRows];
+      orderedRows.forEach((row) => {
+        const expandRow = getExpandRowForUser(row.dataset.userId);
+        tbody.appendChild(row);
+        if (expandRow) {
+          tbody.appendChild(expandRow);
+        }
+      });
+      if (clientEmptyRow) {
+        tbody.appendChild(clientEmptyRow);
+      }
+
+      let visibleCount = 0;
+      orderedRows.forEach((row) => {
+        const isPendingUngranted =
+          row.dataset.latestPaymentStatus === "PENDING" &&
+          row.dataset.isSubscriber === "0";
+        const isVisible = !onlyUngranted || isPendingUngranted;
+        row.style.display = isVisible ? "" : "none";
+        const expandRow = getExpandRowForUser(row.dataset.userId);
+        if (expandRow && !isVisible) {
+          expandRow.classList.remove("is-open");
+        }
+        if (isVisible) visibleCount += 1;
+      });
+
+      if (serverEmptyRow) {
+        serverEmptyRow.style.display = "none";
+      }
+      if (clientEmptyRow) {
+        clientEmptyRow.style.display = visibleCount === 0 ? "" : "none";
+      }
+    }
+
+    if (currentFilter === "community") {
+      applyCommunityTableState();
+
+      if (seqSortBtn) {
+        seqSortBtn.addEventListener("click", () => {
+          seqSortDirection = seqSortDirection === "asc" ? "desc" : "asc";
+          window.location.href = buildCommunityUrl({
+            page: 1,
+            seqSort: seqSortDirection,
+            ungranted: onlyUngranted,
+          });
+        });
+      }
+
+      if (ungrantedCheckbox) {
+        ungrantedCheckbox.addEventListener("change", () => {
+          onlyUngranted = ungrantedCheckbox.checked;
+          window.location.href = buildCommunityUrl({
+            page: 1,
+            seqSort: seqSortDirection,
+            ungranted: onlyUngranted,
+          });
+        });
+      }
+    }
+
     let sortDirection = null;
 
     if (sortBtn) {
@@ -909,6 +1185,8 @@
         sortDirection = sortDirection === "asc" ? "desc" : "asc";
         sortBtn.classList.add("is-sorted");
         sortIcon.textContent = sortDirection === "asc" ? "↑" : "↓";
+        if (seqSortBtn) seqSortBtn.classList.remove("is-sorted");
+        if (seqSortIcon) seqSortIcon.textContent = "⇅";
 
         const rows = Array.from(tbody.querySelectorAll("tr.user-row"));
         rows.sort((a, b) => {
