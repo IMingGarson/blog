@@ -13,6 +13,7 @@ from django.db.models import (
     Q,
     Value,
     When,
+    Max
 )
 from django.utils import timezone
 from django.views.generic import TemplateView, ListView, DetailView
