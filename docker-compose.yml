@@ -63,33 +63,33 @@ services:
     networks:
       - app-network
 
-  victorialogs:
-    image: victoriametrics/victoria-logs:latest
-    container_name: victorialogs_container
-    restart: always
-    command:
-      - "--storageDataPath=/victoria-logs-data"
-      - "--retentionPeriod=30d"
-    ports:
-      - "127.0.0.1:9428:9428"
-    volumes:
-      - victorialogs_data:/victoria-logs-data
-    networks:
-      - app-network
+  # victorialogs:
+  #   image: victoriametrics/victoria-logs:latest
+  #   container_name: victorialogs_container
+  #   restart: always
+  #   command:
+  #     - "--storageDataPath=/victoria-logs-data"
+  #     - "--retentionPeriod=30d"
+  #   ports:
+  #     - "127.0.0.1:9428:9428"
+  #   volumes:
+  #     - victorialogs_data:/victoria-logs-data
+  #   networks:
+  #     - app-network
 
-  vector:
-    image: timberio/vector:latest-alpine
-    container_name: vector_container
-    restart: always
-    command: ["--config", "/etc/vector/vector.toml"]
-    volumes:
-      - ./vector/vector.toml:/etc/vector/vector.toml:ro
-      - ./logs:/var/log/daphne:ro
-      - vector_data:/var/lib/vector
-    depends_on:
-      - victorialogs
-    networks:
-      - app-network
+  # vector:
+  #   image: timberio/vector:latest-alpine
+  #   container_name: vector_container
+  #   restart: always
+  #   command: ["--config", "/etc/vector/vector.toml"]
+  #   volumes:
+  #     - ./vector/vector.toml:/etc/vector/vector.toml:ro
+  #     - ./logs:/var/log/daphne:ro
+  #     - vector_data:/var/lib/vector
+  #   depends_on:
+  #     - victorialogs
+  #   networks:
+  #     - app-network
 
 volumes:
   postgres_data_dev:
