@@ -20,6 +20,7 @@ class Post(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.DO_NOTHING, related_name="posts"
     )
     is_published = models.BooleanField(default=False)
+    view_count = models.PositiveBigIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

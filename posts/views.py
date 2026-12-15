@@ -13,7 +13,7 @@ from django.db.models import (
     Q,
     Value,
     When,
-    Max
+    Max,
 )
 from django.utils import timezone
 from django.views.generic import TemplateView, ListView, DetailView
@@ -33,6 +33,7 @@ from django.conf import settings
 from rest_framework.parsers import MultiPartParser, FormParser
 from users.services import upload_to_s3
 import os
+import hashlib
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -43,11 +44,62 @@ SUB_PERIOD_MAP = {
     SubscriptionPeriod.TRIMONTHLY: 90,
     SubscriptionPeriod.YEARLY: 365,
 }
+VIEW_COOLDOWN_SECONDS = 600
 POST_LIST_CACHE_KEY = "external:post_list:published"
 
 
 def post_detail_cache_key(post_id: int) -> str:
     return f"external:post_detail:{post_id}"
+
+
+def post_daily_view_cache_key(post_id: int, target_date=None) -> str:
+    day = target_date or timezone.localdate()
+    return f"{day.strftime('%Y%m%d')}:{post_id}"
+
+
+def increment_post_view_count(post_id: int) -> int:
+    key = post_daily_view_cache_key(post_id)
+    cache.add(key, 0, timeout=60 * 60 * 48)
+    try:
+        return cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, timeout=60 * 60 * 48)
+        return 1
+
+
+def get_today_cached_view_count(post_id: int) -> int:
+    key = post_daily_view_cache_key(post_id)
+    val = cache.get(key)
+    return int(val) if val is not None else 0
+
+
+def get_client_ip(request) -> str:
+    xff = request.META.get("HTTP_X_FORWARDED_FOR")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def build_visitor_key_part(request) -> str:
+    if request.user.is_authenticated:
+        return f"u:{request.user.id}"
+    ip = get_client_ip(request)
+    ua = request.META.get("HTTP_USER_AGENT", "")
+    raw = f"{ip}|{ua}"
+    return "g:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def try_increment_post_view(
+    request, post_id: int, cooldown_seconds: int = VIEW_COOLDOWN_SECONDS
+) -> int:
+    day_str = timezone.localdate().strftime("%Y%m%d")
+    visitor_part = build_visitor_key_part(request)
+    lock_key = f"view_lock:{day_str}:{post_id}:{visitor_part}"
+
+    if cache.add(lock_key, 1, timeout=cooldown_seconds):
+        return increment_post_view_count(post_id)
+
+    return get_today_cached_view_count(post_id)
 
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -98,6 +150,7 @@ class EditorJSContentMixin:
             pk=pk_val,
             title=data.get("title", ""),
             content=data.get("content", ""),
+            view_count=int(data.get("view_count", 0)),
             visibility=int(data.get("visibility", 0)),
             created_at=data.get("created_at"),
             updated_at=data.get("updated_at"),
@@ -528,11 +581,22 @@ class ExternalPostListView(EditorJSContentMixin, ListView):
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)
 
+    def _with_today_views(self, items):
+        result = []
+        for item in items:
+            merged = dict(item)
+            post_id = int(merged["id"])
+            merged["view_count"] = int(
+                merged.get("view_count", 0)
+            ) + get_today_cached_view_count(post_id)
+            result.append(self._build_post_namespace(merged))
+        return result
+
     def get_queryset(self):
         cached_posts = cache.get(POST_LIST_CACHE_KEY)
 
         if cached_posts is not None:
-            return [self._build_post_namespace(item) for item in cached_posts]
+            return self._with_today_views(cached_posts)
 
         qs = (
             Post.objects.filter(is_published=True, deleted_at__isnull=True)
@@ -549,6 +613,7 @@ class ExternalPostListView(EditorJSContentMixin, ListView):
                     "title": post.title,
                     "content": raw_text[:150] + "...",
                     "visibility": int(post.visibility),
+                    "view_count": int(post.view_count),
                     "created_at": post.created_at,
                     "updated_at": post.updated_at,
                     "seo_data": self._extract_seo_dict(post),
@@ -562,10 +627,7 @@ class ExternalPostListView(EditorJSContentMixin, ListView):
 
         cache.set(POST_LIST_CACHE_KEY, serialized_posts, timeout=POST_CACHE_TTL)
 
-        return [self._build_post_namespace(item) for item in serialized_posts]
-
-    def get_context_data(self, **kwargs):
-        return super().get_context_data(**kwargs)
+        return self._with_today_views(serialized_posts)
 
 
 class ExternalPostDetailView(EditorJSContentMixin, DetailView):
@@ -575,8 +637,14 @@ class ExternalPostDetailView(EditorJSContentMixin, DetailView):
     template_name = "external/post_detail.html"
     context_object_name = "post"
 
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
+    def get(self, request, *args, **kwargs):
+        post_id = self.kwargs.get(self.pk_url_kwarg)
+        if post_id and not (
+            request.user.is_authenticated
+            and (request.user.is_staff or request.user.is_superuser)
+        ):
+            try_increment_post_view(request, int(post_id))
+        return super().get(request, *args, **kwargs)
 
     def get_object(self, queryset=None):
         post_id = self.kwargs.get(self.pk_url_kwarg)
@@ -595,6 +663,7 @@ class ExternalPostDetailView(EditorJSContentMixin, DetailView):
                 "title": post.title,
                 "content": post.content,
                 "visibility": int(post.visibility),
+                "view_count": int(post.view_count),
                 "created_at": post.created_at,
                 "updated_at": post.updated_at,
                 "seo_data": self._extract_seo_dict(post),
@@ -606,7 +675,11 @@ class ExternalPostDetailView(EditorJSContentMixin, DetailView):
             }
             cache.set(cache_key, cached_data, timeout=POST_CACHE_TTL)
 
-        return self._build_post_namespace(cached_data)
+        merged_data = dict(cached_data)
+        merged_data["view_count"] = int(
+            cached_data.get("view_count", 0)
+        ) + get_today_cached_view_count(int(post_id))
+        return self._build_post_namespace(merged_data)
 
     def get_queryset(self):
         return Post.objects.filter(

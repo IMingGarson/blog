@@ -129,6 +129,8 @@
                 <span class="font-medium text-gray-900">{{ post.author.username }}</span>
                 <span>·</span>
                 <time datetime="{{ post.created_at|date:'Y-m-d' }}">{{ post.created_at|date:"M j, Y" }}</time>
+                <span>·</span>
+                <span>{{ post.view_count|default:0 }} 次閱覽</span>
                 {% if post.visibility == 2 %}
                 <span>·</span>
                 <span class="text-yellow-500 flex items-center gap-1" title="Premium Content"><span class="text-sm">★</span> Premium</span>

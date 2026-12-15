@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from posts.models import Post
-import bleach
 
 
 class PostSerializer(serializers.ModelSerializer):
@@ -12,6 +11,7 @@ class PostSerializer(serializers.ModelSerializer):
             "content",
             "visibility",
             "seo_data",
+            "view_count",
             "is_published",
             "created_at",
             "updated_at",
