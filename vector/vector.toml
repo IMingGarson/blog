@@ -1,0 +1,26 @@
+[sources.daphne_logs]
+type = "file"
+include = ["/var/log/daphne/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].log"]
+read_from = "beginning"
+data_dir = "/var/lib/vector"
+
+[transforms.parse_daphne]
+type = "remap"
+inputs = ["daphne_logs"]
+source = '''
+.service = "daphne"
+if exists(.file) {
+  parsed, err = parse_regex(string!(.file), r'.*/(?P<log_file>[^/]+)$')
+  if err == null {
+    .log_file = parsed.log_file
+  }
+}
+'''
+
+[sinks.victorialogs]
+type = "http"
+inputs = ["parse_daphne"]
+uri = "http://victorialogs:9428/insert/jsonline?_stream_fields=service,log_file&_msg_field=message&_time_field=timestamp"
+encoding.codec = "json"
+framing.method = "newline_delimited"
+request.retry_attempts = 5
