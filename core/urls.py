@@ -8,6 +8,7 @@ from posts.views import (
     InternalPostEditView,
     InternalDraftPreviewView,
     InternalUserListView,
+    InternalUserAPIView,
 )
 
 
@@ -45,6 +46,11 @@ urlpatterns = [
     # 後台 Dashboard
     path("internal", InternalDashboardView.as_view(), name="internal_dashboard"),
     # 使用者列表
+    path(
+        "api/internal/users",
+        InternalUserAPIView.as_view(),
+        name="internal_user_list_api",
+    ),
     path("internal/users", InternalUserListView.as_view(), name="internal_user_list"),
     # 後台文章發布頁
     path(

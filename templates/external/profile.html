@@ -250,17 +250,31 @@
         {% if user.is_subscriber %}
         <!-- 已訂閱狀態 -->
         <div
-          class="mt-5 p-5 sm:p-6 bg-amber-50/80 rounded-2xl border border-amber-200/70"
+          class="mt-5 p-5 sm:p-6 bg-amber-50/80 rounded-2xl border border-amber-200/70 space-y-2"
         >
-          <div class="flex items-center mb-2">
+          <div class="flex items-center">
             <span class="text-2xl mr-3">★</span>
             <h3 class="text-base sm:text-lg font-bold text-amber-900">
               Premium 會員
             </h3>
           </div>
           <p class="text-amber-800 text-sm">
-            您已解鎖全站深度內容，感謝您的訂閱支持。
+            您已解鎖全站文章內容，感謝您的訂閱支持。
           </p>
+          {% if user.community_code and user.community_seq is not None %}
+          <div class="mt-4 p-4 rounded-2xl bg-white/85 border border-amber-200/80 space-y-2">
+            <div class="flex items-center justify-start gap-2">
+              <span class="text-xs font-semibold text-amber-900">社群編號：
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 font-mono text-xs font-bold tracking-wider">
+                {{ user.community_seq }}
+              </span>
+            </div>
+            <p class="text-xs sm:text-[13px] text-amber-950 font-medium leading-relaxed">
+              注意：請於群組內將名稱改成<span class="font-mono font-bold px-1.5 py-0.5 rounded-md bg-amber-100/90 text-amber-950">{{ user.community_seq }}-{{ user.community_name }}</span>，方便管理員辨識
+            </p>
+          </div>
+          {% endif %}
         </div>
         {% else %}
         <!-- 審核中（PENDING）顯示卡片：進頁即依 has_pending_payment 顯示 -->
@@ -269,18 +283,13 @@
           class="{% if not has_pending_payment %}hidden{% endif %} mt-5 p-5 sm:p-6 bg-amber-50 rounded-2xl border border-amber-200 space-y-2"
         >
           <div class="flex items-center gap-2.5">
-            <span
-              class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900"
-            >
-              審核中
-            </span>
             <h3 class="text-base sm:text-lg font-bold text-amber-950">
               付款資料審核中，請耐心等待
             </h3>
           </div>
           <p
             id="pending-review-message"
-            class="text-amber-900 text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words"
+            class="text-amber-900 text-xs sm:text-sm leading-relaxed break-words"
           >
             {{pending_message|default:"您已送出轉帳與訂閱申請，請耐心等待管理員確認款項與開立發票，完成後將為您開通權限。"}}
           </p>
@@ -291,13 +300,15 @@
           {% endif %}
           <div
             id="pending-community-code-box"
-            class="{% if not user.community_code %}hidden{% endif %} pt-2 text-xs sm:text-sm font-bold text-amber-950"
+            class="{% if not user.community_code and not pending_payment.is_community %}hidden{% endif %} pt-2 space-y-1 text-xs sm:text-sm font-bold text-amber-950"
           >
-            專屬社群驗證碼：<span
-              id="pending-community-code-value"
-              class="font-mono tracking-wider"
-              >{{ user.community_code|default:"" }}</span
-            >
+            <div>
+              專屬社群驗證碼：<span
+                id="pending-community-code-value"
+                class="font-mono tracking-wider"
+                >{{ user.community_code|default:"" }}</span
+              >
+            </div>
           </div>
         </div>
 
@@ -460,9 +471,6 @@
                   placeholder="自動帶入使用者名稱"
                   class="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-xl text-base sm:text-sm bg-gray-100 text-gray-600 cursor-not-allowed focus:outline-none"
                 />
-                <p class="text-[11px] text-gray-500 mt-1">
-                  訂閱社群通過後，系統會自動給您一組號碼，在群內使用者名稱前方加上該號碼方便管理。
-                </p>
               </div>
 
               <div>
@@ -628,6 +636,7 @@
 
     <script>
       let currentUsername = "{{ user.username|default:''|escapejs }}";
+      let currentCommunitySeq = "{{ user.community_seq|default:''|escapejs }}";
 
       const PRICE_TABLE = {
         community: {
@@ -712,7 +721,7 @@
         return cookieValue;
       }
 
-      function enterPendingReviewUI(message, communityCode) {
+      function enterPendingReviewUI(message, communityCode, communitySeq) {
         const setupWrapper = document.getElementById("payment-setup-wrapper");
         const pendingCard = document.getElementById("pending-review-card");
         const pendingMsgEl = document.getElementById("pending-review-message");
@@ -720,14 +729,37 @@
         const codeValue = document.getElementById(
           "pending-community-code-value",
         );
+        const seqValue = document.getElementById(
+          "pending-community-seq-value",
+        );
+        const renameHint = document.getElementById(
+          "pending-community-rename-hint",
+        );
+
+        const resolvedSeq =
+          communitySeq !== undefined && communitySeq !== null && communitySeq !== ""
+            ? String(communitySeq)
+            : currentCommunitySeq || "{community_seq}";
+        const resolvedName =
+          Array.from(currentUsername || "").slice(0, 15).join("") ||
+          "{community_name}";
 
         if (setupWrapper) setupWrapper.classList.add("hidden");
         if (pendingMsgEl && message) {
           pendingMsgEl.textContent = message;
         }
+        if (seqValue) {
+          seqValue.textContent =
+            communitySeq !== undefined && communitySeq !== null && communitySeq !== ""
+              ? String(communitySeq)
+              : currentCommunitySeq || "核准後分派";
+        }
+        if (renameHint) {
+          renameHint.textContent = `請將群組內名稱改成${resolvedSeq}-${resolvedName}，方便管理員辨識`;
+        }
         if (codeBox && codeValue) {
-          if (communityCode) {
-            codeValue.textContent = communityCode;
+          if (communityCode || isCommunity) {
+            codeValue.textContent = communityCode || "審核通過後提供";
             codeBox.classList.remove("hidden");
           } else {
             codeBox.classList.add("hidden");
@@ -855,6 +887,12 @@
         const communityNameInput = document.getElementById(
           "customer_community_name",
         );
+        const formCommunitySeqValue = document.getElementById(
+          "form-community-seq-value",
+        );
+        const communityRenameInstruction = document.getElementById(
+          "community-rename-instruction",
+        );
         const periodButtons = document.querySelectorAll(".period-btn");
         const highlightPeriod = document.getElementById("highlight-period");
         const highlightAmount = document.getElementById("highlight-amount");
@@ -899,13 +937,23 @@
         }
 
         function syncCommunityUsernameInput() {
-          if (!communityNameInput) return;
           const syncedValue = Array.from(currentUsername || "")
             .slice(0, 15)
             .join("");
-          communityNameInput.value = syncedValue;
-          communityNameInput.readOnly = true;
-          communityNameInput.setAttribute("aria-readonly", "true");
+          if (communityNameInput) {
+            communityNameInput.value = syncedValue;
+            communityNameInput.readOnly = true;
+            communityNameInput.setAttribute("aria-readonly", "true");
+          }
+          const seqLabel = currentCommunitySeq || "{community_seq}";
+          const nameLabel = syncedValue || "{community_name}";
+          if (formCommunitySeqValue) {
+            formCommunitySeqValue.textContent =
+              currentCommunitySeq || "審核通過後自動分派";
+          }
+          if (communityRenameInstruction) {
+            communityRenameInstruction.textContent = `請將群組內名稱改成${seqLabel}-${nameLabel}，方便管理員辨識`;
+          }
         }
 
         function openUsernameEditor() {
@@ -1449,10 +1497,18 @@
               const data = await response.json();
 
               if (response.ok) {
+                if (data.community_seq !== undefined && data.community_seq !== null) {
+                  currentCommunitySeq = String(data.community_seq);
+                  syncCommunityUsernameInput();
+                }
                 const serverMessage =
                   data.message ||
                   "已經通知管理員！管理員確認款項並開立發票後將會為您開通權限。";
-                enterPendingReviewUI(serverMessage, data.community_code);
+                enterPendingReviewUI(
+                  serverMessage,
+                  data.community_code,
+                  data.community_seq,
+                );
               } else {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "我已轉帳，送出審核申請";

@@ -5,16 +5,11 @@ from users.models import User, SubscriptionPayment, SubscriptionPeriod, Transfer
 from .serializers import PostSerializer
 from rest_framework import status
 from django.db.models import (
-    Case,
-    Exists,
-    IntegerField,
-    OuterRef,
     Prefetch,
     Q,
-    Value,
-    When,
     Max,
 )
+from django.core.paginator import Paginator
 from django.utils import timezone
 from django.views.generic import TemplateView, ListView, DetailView
 from django.contrib.auth.mixins import UserPassesTestMixin
@@ -228,16 +223,39 @@ class InternalDashboardView(AdminRequiredMixin, ListView):
         return context
 
 
-class InternalUserListView(AdminRequiredMixin, ListView):
-    """B端後台：會員管理列表"""
-
-    model = User
+class InternalUserListView(AdminRequiredMixin, TemplateView):
     template_name = "internal/user_list.html"
-    context_object_name = "users"
-    paginate_by = 20
 
-    def get_queryset(self):
-        latest_payments = Prefetch(
+
+class InternalUserAPIView(AdminRequiredMixin, APIView):
+    """B端後台：會員分區、搜尋與分頁 API（每頁 20 筆）"""
+
+    permission_classes = [InternalAPICRUDPermission]
+
+    def get(self, request):
+        tab = (request.GET.get("tab") or "all").strip().lower()
+        if tab not in ("all", "article", "community"):
+            tab = "all"
+
+        search_query = (request.GET.get("q") or "").strip().lower()
+        only_ungranted = request.GET.get("ungranted") == "1"
+        seq_sort = (request.GET.get("seq_sort") or "asc").strip().lower()
+        if seq_sort not in ("asc", "desc"):
+            seq_sort = "asc"
+
+        try:
+            page = max(1, int(request.GET.get("page") or 1))
+        except ValueError:
+            page = 1
+
+        try:
+            page_size = int(request.GET.get("page_size") or 20)
+            if page_size < 1 or page_size > 100:
+                page_size = 20
+        except ValueError:
+            page_size = 20
+
+        latest_payments_prefetch = Prefetch(
             "subscription_payments",
             queryset=SubscriptionPayment.objects.order_by("-created_at"),
             to_attr="latest_payments",
@@ -248,161 +266,187 @@ class InternalUserListView(AdminRequiredMixin, ListView):
             to_attr="receipts",
         )
 
-        now = timezone.now()
-        active_sub_q = Q(is_subscriber=True) & (
-            Q(subscription_end_date__isnull=True) | Q(subscription_end_date__gte=now)
-        )
-        article_verified_q = Q(is_email_verified=True, is_phone_verified=True) | Q(
-            is_google_oauth=True, is_phone_verified=True
-        )
-
-        # 最新一筆付款為 PENDING 的子查詢條件
-        newest_payment_qs = SubscriptionPayment.objects.filter(
-            user=OuterRef("pk")
-        ).order_by("-created_at")
-        has_pending_payment_q = Exists(
-            newest_payment_qs.filter(status=SubscriptionPayment.Status.PENDING)
-        )
-
-        # 社群訂閱者：包含已生效社群訂閱者，以及尚未給權限（最新付款 PENDING）的社群訂閱者
-        community_subscribers_q = (
-            active_sub_q & Q(community_code__isnull=False) & ~Q(community_code="")
-        ) | (
-            ~Q(is_subscriber=True)
-            & has_pending_payment_q
-            & (
-                Q(community_code__isnull=False) & ~Q(community_code="")
-                | Exists(
-                    newest_payment_qs.filter(
-                        status=SubscriptionPayment.Status.PENDING,
-                        is_community=True,
-                    )
-                )
-            )
-        )
-
-        queryset = (
-            User.objects.filter(is_superuser=False)
-            .only(
-                "id",
-                "username",
-                "email",
-                "phone_number",
-                "is_active",
-                "is_subscriber",
-                "subscription_end_date",
-                "is_email_verified",
-                "is_phone_verified",
-                "is_google_oauth",
-                "community_code",
-                "community_name",
-                "community_seq",
-                "date_joined",
-            )
-            .prefetch_related(latest_payments, receipts_prefetch)
-        )
-
-        current_filter = self.request.GET.get("filter", "")
-        only_ungranted = self.request.GET.get("ungranted") == "1"
-        seq_sort = (self.request.GET.get("seq_sort") or "asc").lower()
-        if seq_sort not in ("asc", "desc"):
-            seq_sort = "asc"
-
-        if current_filter == "article":
-            queryset = (
-                queryset.filter(article_verified_q)
-                .exclude(
-                    active_sub_q
-                    & Q(community_code__isnull=False)
-                    & ~Q(community_code="")
-                )
-                .order_by("-date_joined")
-            )
-        elif current_filter == "community":
-            queryset = queryset.filter(community_subscribers_q)
-            if only_ungranted:
-                queryset = queryset.filter(
-                    ~Q(is_subscriber=True) & has_pending_payment_q
-                )
-
-            # 有 community_seq 排在前面（group=0），尚未升級/無 seq 排在後面（group=1）
-            queryset = queryset.annotate(
-                seq_group=Case(
-                    When(community_seq__isnull=False, then=Value(0)),
-                    default=Value(1),
-                    output_field=IntegerField(),
-                )
-            )
-            if seq_sort == "desc":
-                queryset = queryset.order_by(
-                    "seq_group", "-community_seq", "-date_joined"
-                )
-            else:
-                queryset = queryset.order_by(
-                    "seq_group", "community_seq", "-date_joined"
-                )
-        else:
-            queryset = queryset.order_by("-date_joined")
-
-        search_query = (self.request.GET.get("q") or "").strip()
+        # 單次查詢上限 1,000 人；若有搜尋則用 WHERE 縮小範圍，並以 prefetch_related 避免 N+1
+        qs = User.objects.filter(is_superuser=False)
         if search_query:
-            queryset = queryset.filter(
+            qs = qs.filter(
                 Q(email__icontains=search_query)
+                | Q(username__icontains=search_query)
                 | Q(phone_number__icontains=search_query)
+                | Q(community_name__icontains=search_query)
                 | Q(subscription_payments__customer_fullname__icontains=search_query)
             ).distinct()
 
-        return queryset
+        users_pool = list(
+            qs.prefetch_related(latest_payments_prefetch, receipts_prefetch).order_by(
+                "-date_joined"
+            )[:1000]
+        )
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["current_filter"] = self.request.GET.get("filter", "")
-        context["search_query"] = (self.request.GET.get("q") or "").strip()
+        def match_tab_and_ungranted(u):
+            latest_p = u.latest_payments[0] if u.latest_payments else None
+            has_seq = u.community_seq is not None
+            has_code = bool((u.community_code or "").strip())
 
-        now = timezone.now()
-        page_users = context.get("users") or context.get("object_list") or []
-        for u in page_users:
-            u.formatted_community_name = f"【非社群會員】 {u.username}"
-            u.remaining_days = None
-            if u.is_subscriber:
-                cleaned_community_name = (u.community_name or "").strip()
-                u.formatted_community_name = (
-                    f"【社群會員】 {u.community_seq}-{cleaned_community_name}"
-                    if cleaned_community_name
-                    else None
+            if tab == "all":
+                return True
+
+            if latest_p is None:
+                return False
+
+            p_status = latest_p.status
+            p_is_community = bool(latest_p.is_community)
+
+            if tab == "article":
+                if only_ungranted:
+                    return (
+                        p_status == SubscriptionPayment.Status.PENDING
+                        and not p_is_community
+                    )
+                return (
+                    p_status == SubscriptionPayment.Status.COMPLETED
+                    and not p_is_community
+                    and not has_seq
+                    and not has_code
                 )
+
+            # tab == "community"
+            if only_ungranted:
+                return p_status == SubscriptionPayment.Status.PENDING and p_is_community
+            return (
+                p_status == SubscriptionPayment.Status.COMPLETED
+                and p_is_community
+                and has_seq
+                and has_code
+            )
+
+        filtered_users = [u for u in users_pool if match_tab_and_ungranted(u)]
+
+        if tab == "community":
+            with_seq = [
+                u
+                for u in filtered_users
+                if u.community_seq is not None and u.is_subscriber
+            ]
+            without_seq = [
+                u
+                for u in filtered_users
+                if not (u.community_seq is not None and u.is_subscriber)
+            ]
+            with_seq.sort(
+                key=lambda u: int(u.community_seq),
+                reverse=(seq_sort == "desc"),
+            )
+            filtered_users = with_seq + without_seq
+
+        paginator = Paginator(filtered_users, page_size)
+        page_obj = paginator.get_page(page)
+
+        period_display_map = dict(SubscriptionPeriod.choices)
+        now = timezone.now()
+        results = []
+
+        for u in page_obj.object_list:
+            latest_p = u.latest_payments[0] if u.latest_payments else None
+            fullname = (
+                (getattr(latest_p, "customer_fullname", "") or "")
+                or getattr(u, "customer_fullname", "")
+                or ""
+            )
+
+            remaining_days = None
+            if u.subscription_end_date:
                 diff = u.subscription_end_date - now
                 if diff.total_seconds() > 0:
-                    total_seconds = int(diff.total_seconds())
-                    u.remaining_days = (total_seconds + 86399) // 86400
+                    remaining_days = (int(diff.total_seconds()) + 86399) // 86400
                 else:
-                    u.remaining_days = -int(abs(diff.total_seconds()) // 86400)
+                    remaining_days = -int(abs(diff.total_seconds()) // 86400)
 
-        active_sub_q = Q(is_subscriber=True) & (
-            Q(subscription_end_date__isnull=True) | Q(subscription_end_date__gte=now)
-        )
-        article_verified_q = Q(is_email_verified=True, is_phone_verified=True) | Q(
-            is_google_oauth=True, is_phone_verified=True
-        )
-        community_subscribers_q = (
-            active_sub_q & Q(community_code__isnull=False) & ~Q(community_code="")
-        )
+            period_val = getattr(latest_p, "subscription_period", None)
+            period_label = (
+                period_display_map.get(period_val, "-") if period_val else "-"
+            )
 
-        base_qs = User.objects.filter(is_superuser=False)
+            receipts_data = [
+                {
+                    "id": r.id,
+                    "image_url": r.image_url,
+                    "created_at": r.created_at.strftime("%Y/%m/%d %H:%M")
+                    if r.created_at
+                    else "",
+                }
+                for r in u.receipts
+            ]
 
-        community_subscribers_count = base_qs.filter(community_subscribers_q).count()
-        article_subscribers_count = (
-            base_qs.filter(article_verified_q).exclude(community_subscribers_q).count()
+            results.append(
+                {
+                    "id": u.id,
+                    "username": u.username,
+                    "email": u.email,
+                    "fullname": fullname,
+                    "phone_number": u.phone_number or "",
+                    "is_active": u.is_active,
+                    "is_subscriber": u.is_subscriber,
+                    "community_code": u.community_code or "",
+                    "community_name": u.community_name or "",
+                    "community_seq": u.community_seq,
+                    "date_joined": u.date_joined.strftime("%Y/%m/%d")
+                    if u.date_joined
+                    else "",
+                    "subscription_end_date": u.subscription_end_date.strftime(
+                        "%Y/%m/%d"
+                    )
+                    if u.subscription_end_date
+                    else "",
+                    "remaining_days": remaining_days,
+                    "latest_payment_status": getattr(latest_p, "status", "")
+                    if latest_p
+                    else "",
+                    "latest_payment_amount": str(latest_p.amount)
+                    if latest_p and latest_p.amount is not None
+                    else "",
+                    "latest_payment_last5": getattr(latest_p, "account_last_5", "")
+                    if latest_p
+                    else "",
+                    "latest_payment_invoice_type": getattr(
+                        latest_p, "invoice_type", None
+                    )
+                    if latest_p
+                    else None,
+                    "latest_payment_barcode": getattr(
+                        latest_p, "invoice_mobile_barcode", ""
+                    )
+                    if latest_p
+                    else "",
+                    "latest_payment_company": getattr(
+                        latest_p, "invoice_company_name", ""
+                    )
+                    if latest_p
+                    else "",
+                    "latest_payment_tax_id": getattr(latest_p, "invoice_tax_id", "")
+                    if latest_p
+                    else "",
+                    "subscription_period_label": period_label,
+                    "receipts": receipts_data,
+                }
+            )
+
+        return Response(
+            {
+                "tab": tab,
+                "q": search_query,
+                "ungranted": only_ungranted,
+                "seq_sort": seq_sort,
+                "page": page_obj.number,
+                "page_size": page_size,
+                "total_count": paginator.count,
+                "total_pages": paginator.num_pages,
+                "has_previous": page_obj.has_previous(),
+                "has_next": page_obj.has_next(),
+                "results": results,
+            },
+            status=status.HTTP_200_OK,
         )
-        total_subscribers_count = (
-            article_subscribers_count + community_subscribers_count
-        )
-
-        context["total_subscribers_count"] = total_subscribers_count
-        context["article_subscribers_count"] = article_subscribers_count
-        context["community_subscribers_count"] = community_subscribers_count
-
-        return context
 
 
 class AdminUserActionAPIView(AdminRequiredMixin, APIView):

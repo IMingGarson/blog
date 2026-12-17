@@ -80,10 +80,10 @@
     border-radius: 8px;
     font-size: 13px;
     font-weight: 600;
-    text-decoration: none;
     color: var(--text-muted);
-    background-color: transparent;
+    background-color: #ffffff;
     border: 1px solid var(--border-color);
+    cursor: pointer;
     transition: all 0.2s ease;
     white-space: nowrap;
   }
@@ -96,14 +96,9 @@
     color: white;
     border-color: var(--text-main);
   }
-  .filter-count {
-    font-size: 12px;
-    font-weight: 700;
-    opacity: 0.85;
-  }
 
   .ungranted-filter-label {
-    display: inline-flex;
+    display: none;
     align-items: center;
     gap: 7px;
     min-height: 38px;
@@ -118,6 +113,9 @@
     user-select: none;
     white-space: nowrap;
     transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .ungranted-filter-label.is-visible {
+    display: inline-flex;
   }
   .ungranted-filter-label:hover {
     border-color: var(--text-main);
@@ -140,7 +138,7 @@
   .search-input {
     width: 100%;
     min-height: 38px;
-    padding: 7px 34px 7px 12px;
+    padding: 7px 62px 7px 12px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
     background-color: #ffffff;
@@ -155,7 +153,7 @@
   }
   .search-clear-btn {
     position: absolute;
-    right: 8px;
+    right: 34px;
     display: none;
     align-items: center;
     justify-content: center;
@@ -172,6 +170,25 @@
   .search-clear-btn:hover {
     background-color: #d1d5db;
     color: #111827;
+  }
+  .search-submit-btn {
+    position: absolute;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .search-submit-btn:hover {
+    background-color: #f3f4f6;
+    color: var(--text-main);
   }
 
   .table-responsive {
@@ -472,20 +489,30 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  .page-link {
+  .page-btn {
+    border: none;
+    background: transparent;
     color: var(--text-muted);
-    text-decoration: none;
-    transition: color 0.2s ease;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 8px;
     white-space: nowrap;
   }
-  .page-link:hover { color: var(--text-main); }
+  .page-btn:hover:not(:disabled) {
+    color: var(--text-main);
+  }
+  .page-btn:disabled {
+    color: #d1d5db;
+    cursor: not-allowed;
+  }
   .page-numbers {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
   }
-  .page-num-link {
+  .page-num-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -498,18 +525,16 @@
     color: var(--text-main);
     font-size: 12px;
     font-weight: 600;
-    text-decoration: none;
-    transition: all 0.15s ease;
+    cursor: pointer;
   }
-  .page-num-link:hover {
+  .page-num-btn:hover {
     border-color: var(--text-main);
   }
-  .page-num-link.is-active {
+  .page-num-btn.is-active {
     background-color: var(--text-main);
     color: #ffffff;
     border-color: var(--text-main);
   }
-  .page-disabled { color: #d1d5db; white-space: nowrap; }
   .page-info { color: var(--text-muted); }
 
   @media (max-width: 1024px) {
@@ -570,12 +595,10 @@
   }
 </style>
 
-{% now "U" as now_ts %}
-
 <div class="dashboard-header">
   <div class="header-title">
     <h2>會員管理</h2>
-    <p>審核訂閱轉帳與帳號權限</p>
+    <p id="list-status-summary">審核訂閱轉帳與帳號權限</p>
   </div>
 </div>
 
@@ -586,25 +609,20 @@
 
 <div class="filter-toolbar">
   <div class="filter-bar">
-    <a href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}" class="filter-btn {% if not current_filter %}active{% endif %}">
+    <button type="button" class="filter-btn active" data-tab="all">
       <span>全部會員</span>
-      <span class="filter-count">({{ total_subscribers_count|default:0 }})</span>
-    </a>
-    <a href="?filter=article{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-btn {% if current_filter == 'article' %}active{% endif %}">
+    </button>
+    <button type="button" class="filter-btn" data-tab="article">
       <span>文章訂閱者</span>
-      <span class="filter-count">({{ article_subscribers_count|default:0 }})</span>
-    </a>
-    <a href="?filter=community{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-btn {% if current_filter == 'community' %}active{% endif %}">
+    </button>
+    <button type="button" class="filter-btn" data-tab="community">
       <span>社群訂閱者</span>
-      <span class="filter-count">({{ community_subscribers_count|default:0 }})</span>
-    </a>
+    </button>
 
-    {% if current_filter == 'community' %}
-    <label class="ungranted-filter-label" for="ungranted-only-checkbox">
+    <label id="ungranted-filter-label" class="ungranted-filter-label" for="ungranted-only-checkbox">
       <input type="checkbox" id="ungranted-only-checkbox" />
       <span>尚未給權限</span>
     </label>
-    {% endif %}
   </div>
 
   <div class="search-box">
@@ -612,262 +630,58 @@
       type="text"
       id="user-search-input"
       class="search-input"
-      value="{{ search_query }}"
-      placeholder="搜尋全部會員（Email、手機、全名）..."
+      placeholder="搜尋會員（Email、姓名、手機），按 Enter 搜尋..."
       autocomplete="off"
     />
     <button
       type="button"
       id="user-search-clear"
       class="search-clear-btn"
-      style="{% if search_query %}display: inline-flex;{% endif %}"
       title="清除搜尋"
     >×</button>
+    <button
+      type="button"
+      id="user-search-submit"
+      class="search-submit-btn"
+      title="搜尋"
+      aria-label="搜尋"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+    </button>
   </div>
 </div>
 
 <div class="table-responsive">
-  <table class="admin-table" id="user-admin-table" data-current-filter="{{ current_filter|default:'' }}">
-    <thead>
-      <tr>
-        {% if current_filter == 'community' %}
-        <th>
-          <button type="button" id="sort-community-seq-btn" class="sort-th-btn is-sorted" title="點擊切換排序">
-            <span>社群編號</span>
-            <span id="sort-community-seq-icon" class="sort-icon">↑</span>
-          </button>
-        </th>
-        {% endif %}
-        <th>帳號</th>
-        <th>訂閱狀態</th>
-        <th>最新轉帳與發票資訊</th>
-        <th>註冊日期</th>
-        <th>訂閱型態</th>
-        <th>
-          <button type="button" id="sort-remaining-btn" class="sort-th-btn" title="點擊切換剩餘天數排序">
-            <span>訂閱到期日</span>
-            <span id="sort-remaining-icon" class="sort-icon">⇅</span>
-          </button>
-        </th>
-        <th style="text-align: right">操作</th>
-      </tr>
-    </thead>
-    <tbody id="user-table-body">
-      {% for user in users %}
-      {% with latest_payment=user.latest_payments.0 %}
-      {% firstof latest_payment.customer_fullname user.customer_fullname "" as resolved_fullname %}
-      <tr
-        class="user-row {% if not user.is_active %}row-suspended{% elif user.subscription_end_date and user.remaining_days is not None %}{% if user.remaining_days <= 3 %}row-expiring-danger{% elif user.remaining_days <= 7 %}row-expiring-warning{% endif %}{% endif %}"
-        data-user-id="{{ user.id }}"
-        data-email="{{ user.email|lower }}"
-        data-phone="{{ user.phone_number|default:''|lower }}"
-        data-fullname="{{ resolved_fullname|lower }}"
-        data-remaining-days="{% if user.subscription_end_date and user.remaining_days is not None %}{{ user.remaining_days }}{% endif %}"
-        data-community-seq="{% if user.community_seq is not None %}{{ user.community_seq }}{% endif %}"
-        data-is-upgraded="{% if user.is_subscriber and user.community_seq is not None %}1{% else %}0{% endif %}"
-        data-latest-payment-status="{{ latest_payment.status|default:'' }}"
-        data-is-subscriber="{% if user.is_subscriber %}1{% else %}0{% endif %}"
-      >
-        {% if current_filter == 'community' %}
-        <td>
-          {% if user.community_seq is not None %}
-            <span class="seq-badge">{{ user.community_seq }}</span>
-          {% else %}
-            <span class="badge badge-gray">尚未升級</span>
-          {% endif %}
-        </td>
-        {% endif %}
-
-        <td>
-          <div class="user-info">
-            <span class="user-email">{{ user.email }}</span>
-            <span class="user-fullname">
-              全名：{% if resolved_fullname %}{{ resolved_fullname }}{% else %}<span style="color: var(--text-muted);">【未填寫】</span>{% endif %}
-            </span>
-            {% if user.formatted_community_name %}
-              <div class="payment-sub">{{ user.formatted_community_name }}</div>
-            {% endif %}
-            <span class="user-phone">{{ user.phone_number|default:"未提供門號" }}</span>
-          </div>
-        </td>
-
-        <td>
-          {% if not user.is_active %}
-            <span class="badge badge-red">停權中</span>
-          {% elif user.is_subscriber %}
-            <span class="badge badge-green">已訂閱</span>
-          {% elif latest_payment and latest_payment.status == 'PENDING' %}
-            <span class="badge badge-amber">審核中</span>
-          {% else %}
-            <span class="badge badge-gray">未訂閱</span>
-          {% endif %}
-        </td>
-
-        <td>
-          {% if latest_payment %}
-            <div class="payment-info">
-              <div class="payment-highlight">金額：${{ latest_payment.amount|floatformat:0 }} | 後五碼：{{ latest_payment.account_last_5 }}</div>
-              {% if latest_payment.invoice_type == 2 %}
-                <div class="payment-sub">二聯式發票{% if latest_payment.invoice_mobile_barcode %} | 載具：{{ latest_payment.invoice_mobile_barcode }}{% endif %}</div>
-              {% elif latest_payment.invoice_type == 3 %}
-                <div class="payment-sub">三聯式發票 | 抬頭：{{ latest_payment.invoice_company_name }} | 統編：{{ latest_payment.invoice_tax_id }}</div>
-              {% endif %}
-              {% if user.community_code %}
-                <div class="community-code-box">
-                  <span>社群驗證碼</span>
-                  <span class="community-code-value">{{ user.community_code }}</span>
-                </div>
-              {% endif %}
-            </div>
-          {% else %}
-            <div class="payment-info">
-              <span style="color: var(--text-muted); font-size: 13px;">無轉帳紀錄</span>
-              {% if user.community_code %}
-                <div class="community-code-box">
-                  <span>社群驗證碼</span>
-                  <span class="community-code-value">{{ user.community_code }}</span>
-                </div>
-              {% endif %}
-            </div>
-          {% endif %}
-        </td>
-
-        <td style="color: var(--text-muted); font-size: 13px; white-space: nowrap;">
-          {{ user.date_joined|date:"Y/m/d" }}
-        </td>
-
-        <td style="color: var(--text-main); font-size: 13px; white-space: nowrap;">
-          {% if latest_payment and latest_payment.subscription_period %}
-            {{ latest_payment.get_subscription_period_display }}
-          {% else %}
-            <span style="color: var(--text-muted);">-</span>
-          {% endif %}
-        </td>
-
-        <td>
-          {% if user.subscription_end_date and user.remaining_days is not None %}
-            <div class="sub-date-info">
-              <span style="color: var(--text-main);">{{ user.subscription_end_date|date:"Y/m/d" }}</span>
-              {% if user.remaining_days > 7 %}
-                <span class="countdown-active">剩餘 {{ user.remaining_days }} 天</span>
-              {% elif user.remaining_days > 0 %}
-                <span class="countdown-expiring">剩餘 {{ user.remaining_days }} 天</span>
-              {% elif user.remaining_days == 0 %}
-                <span class="countdown-expiring">剩餘 0 天（今日到期）</span>
-              {% else %}
-                <span class="countdown-expired">已到期 {{ user.remaining_days|stringformat:"d"|slice:"1:" }} 天</span>
-              {% endif %}
-            </div>
-          {% else %}
-            <span style="color: var(--text-muted); font-size: 13px;">-</span>
-          {% endif %}
-        </td>
-
-        <td>
-          <div class="action-group">
-            <button
-              type="button"
-              onclick="toggleReceiptRow({{ user.id }}, this)"
-              class="btn-action btn-slate"
-            >
-              截圖 ({{ user.receipts|length }}) ▾
-            </button>
-            {% if user.is_active %}
-              <button onclick="sendPaymentReminder({{ user.id }}, '{{ user.email|escapejs }}', this)" class="btn-action btn-blue">通知繳費</button>
-            {% endif %}
-            {% if not user.is_active %}
-              <button onclick="handleUserAction({{ user.id }}, 'restore', '確定要復原此帳號嗎？')" class="btn-action btn-amber">復原</button>
-            {% else %}
-              {% if not user.is_subscriber and latest_payment and latest_payment.status == 'PENDING' %}
-                <button onclick="upgradeUser({{ user.id }}, '{{ user.email|escapejs }}')" class="btn-action btn-green">開通權限</button>
-              {% endif %}
-              <button onclick="handleUserAction({{ user.id }}, 'suspend', '確定要停權此帳號嗎？')" class="btn-action btn-red">停權</button>
-            {% endif %}
-          </div>
-        </td>
-      </tr>
-
-      <tr id="receipt-row-{{ user.id }}" class="receipt-expand-row" data-parent-user-id="{{ user.id }}">
-        <td colspan="{% if current_filter == 'community' %}8{% else %}7{% endif %}" class="receipt-expand-cell">
-          <div class="receipt-panel">
-            <div class="receipt-panel-title">S3 轉帳截圖紀錄（{{ user.email }}）</div>
-            {% if user.receipts %}
-              <div class="receipt-list">
-                {% for receipt in user.receipts %}
-                  <div class="receipt-card">
-                    <a href="{{ receipt.image_url }}" target="_blank" rel="noopener noreferrer">
-                      <img src="{{ receipt.image_url }}" alt="轉帳截圖" class="receipt-thumb" />
-                    </a>
-                    <div class="receipt-meta">
-                      <span class="receipt-time">上傳時間：{{ receipt.created_at|date:"Y/m/d H:i" }}</span>
-                      <a href="{{ receipt.image_url }}" target="_blank" rel="noopener noreferrer" class="receipt-url-link">
-                        {{ receipt.image_url }}
-                      </a>
-                    </div>
-                  </div>
-                {% endfor %}
-              </div>
-            {% else %}
-              <span style="color: var(--text-muted); font-size: 12px;">此會員尚未上傳轉帳截圖。</span>
-            {% endif %}
-          </div>
-        </td>
-      </tr>
-      {% endwith %}
-      {% empty %}
-      <tr id="server-empty-row">
-        <td colspan="{% if current_filter == 'community' %}8{% else %}7{% endif %}" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
-          目前沒有符合條件的會員。
-        </td>
-      </tr>
-      {% endfor %}
-      <tr id="client-empty-row" style="display: none;">
-        <td colspan="{% if current_filter == 'community' %}8{% else %}7{% endif %}" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
-          目前沒有符合條件的會員。
-        </td>
-      </tr>
-    </tbody>
+  <table class="admin-table" id="user-admin-table">
+    <thead id="user-table-head"></thead>
+    <tbody id="user-table-body"></tbody>
   </table>
 </div>
 
-{% if is_paginated %}
-<div id="server-pagination" class="pagination">
-  {% if page_obj.has_previous %}
-  <a
-    href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}"
-    class="page-link js-sync-page-link"
-    data-page="{{ page_obj.previous_page_number }}"
-  >← 上一頁</a>
-  {% else %}
-  <span class="page-disabled">← 上一頁</span>
-  {% endif %}
-
-  <div class="page-numbers">
-    {% for num in page_obj.paginator.page_range %}
-      <a
-        href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ num }}"
-        class="page-num-link js-sync-page-link {% if num == page_obj.number %}is-active{% endif %}"
-        data-page="{{ num }}"
-      >{{ num }}</a>
-    {% endfor %}
-  </div>
-
-  <div style="display: flex; align-items: center; gap: 12px;">
-    <span class="page-info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}
-    <a
-      href="?{% if current_filter %}filter={{ current_filter }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}"
-      class="page-link js-sync-page-link"
-      data-page="{{ page_obj.next_page_number }}"
-    >下一頁 →</a>
-    {% else %}
-    <span class="page-disabled">下一頁 →</span>
-    {% endif %}
-  </div>
+<div id="api-pagination" class="pagination" style="display: none;">
+  <button type="button" id="api-prev-btn" class="page-btn">← 上一頁</button>
+  <div id="api-page-numbers" class="page-numbers"></div>
+  <span id="api-page-info" class="page-info">1 / 1</span>
+  <button type="button" id="api-next-btn" class="page-btn">下一頁 →</button>
 </div>
-{% endif %}
 
 <script>
+  const API_USERS_ENDPOINT = "/api/internal/users";
+  const DEFAULT_PAGE_SIZE = 20;
+
+  let currentTab = "all";
+  let currentQuery = "";
+  let currentUngranted = false;
+  let currentSeqSort = "asc";
+  let currentPage = 1;
+  let totalPages = 1;
+  let totalCount = 0;
+  let remainingSortDirection = null;
+  let currentItems = [];
+
   function getCookie(name) {
     let cookieValue = null;
     if (document.cookie && document.cookie !== "") {
@@ -881,6 +695,16 @@
       }
     }
     return cookieValue;
+  }
+
+  function escapeHtml(val) {
+    return String(val == null ? "" : val).replace(/[&<>"']/g, (ch) => ({
+      "&": "&",
+      "<": "<",
+      ">": ">",
+      '"': "\"",
+      "'": "'",
+    }[ch]));
   }
 
   function showActionToast(message, isSuccess = true) {
@@ -946,8 +770,11 @@
         method: "POST",
         headers: { "X-CSRFToken": getCookie("csrftoken") },
       });
-      if (response.ok) window.location.reload();
-      else alert("操作失敗。");
+      if (response.ok) {
+        await fetchUsersPage({ page: currentPage });
+      } else {
+        alert("操作失敗。");
+      }
     } catch (error) {
       alert("網路連線發生錯誤。");
     }
@@ -966,10 +793,377 @@
         },
         body: JSON.stringify({ invoice_number: invoiceNumber.trim() })
       });
-      if (response.ok) window.location.reload();
-      else alert("開通失敗。");
+      if (response.ok) {
+        await fetchUsersPage({ page: currentPage });
+      } else {
+        alert("開通失敗。");
+      }
     } catch (error) {
       alert("網路連線發生錯誤。");
+    }
+  }
+
+  function renderTableHeader() {
+    const thead = document.getElementById("user-table-head");
+    if (!thead) return;
+
+    const showSeqCol = currentTab === "community";
+    const seqIcon = currentSeqSort === "desc" ? "↓" : "↑";
+    const remIcon =
+      remainingSortDirection === "asc"
+        ? "↑"
+        : remainingSortDirection === "desc"
+          ? "↓"
+          : "⇅";
+
+    thead.innerHTML = `
+      <tr>
+        ${
+          showSeqCol
+            ? `<th>
+                <button type="button" id="sort-community-seq-btn" class="sort-th-btn is-sorted" title="點擊切換社群序號排序（預設升冪）">
+                  <span>社群編號</span>
+                  <span class="sort-icon">${seqIcon}</span>
+                </button>
+              </th>`
+            : ""
+        }
+        <th>帳號</th>
+        <th>訂閱狀態</th>
+        <th>最新轉帳與發票資訊</th>
+        <th>註冊日期</th>
+        <th>訂閱型態</th>
+        <th>
+          <button type="button" id="sort-remaining-btn" class="sort-th-btn ${remainingSortDirection ? "is-sorted" : ""}" title="點擊切換剩餘天數排序">
+            <span>訂閱到期日</span>
+            <span class="sort-icon">${remIcon}</span>
+          </button>
+        </th>
+        <th style="text-align: right">操作</th>
+      </tr>
+    `;
+
+    const seqBtn = document.getElementById("sort-community-seq-btn");
+    if (seqBtn) {
+      seqBtn.addEventListener("click", () => {
+        currentSeqSort = currentSeqSort === "asc" ? "desc" : "asc";
+        fetchUsersPage({ page: 1 });
+      });
+    }
+
+    const remBtn = document.getElementById("sort-remaining-btn");
+    if (remBtn) {
+      remBtn.addEventListener("click", () => {
+        remainingSortDirection = remainingSortDirection === "asc" ? "desc" : "asc";
+        renderRows(currentItems);
+      });
+    }
+  }
+
+  function getSortedRowsData(items) {
+    if (!remainingSortDirection) return [...items];
+    return [...items].sort((a, b) => {
+      const hasA = a.remaining_days !== null && a.remaining_days !== undefined;
+      const hasB = b.remaining_days !== null && b.remaining_days !== undefined;
+      if (!hasA && !hasB) return 0;
+      if (!hasA) return 1;
+      if (!hasB) return -1;
+      return remainingSortDirection === "asc"
+        ? Number(a.remaining_days) - Number(b.remaining_days)
+        : Number(b.remaining_days) - Number(a.remaining_days);
+    });
+  }
+
+  function renderRows(items) {
+    renderTableHeader();
+    const tbody = document.getElementById("user-table-body");
+    if (!tbody) return;
+
+    const showSeqCol = currentTab === "community";
+    const colSpanCount = showSeqCol ? 8 : 7;
+    const rowsData = getSortedRowsData(items);
+
+    if (!rowsData.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="${colSpanCount}" style="text-align: center; padding: 48px 0; color: var(--text-muted)">
+            目前沒有符合條件的會員。
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = rowsData
+      .map((u) => {
+        let rowClass = "user-row";
+        if (!u.is_active) {
+          rowClass += " row-suspended";
+        } else if (u.subscription_end_date && u.remaining_days !== null && u.remaining_days !== undefined) {
+          if (u.remaining_days <= 3) rowClass += " row-expiring-danger";
+          else if (u.remaining_days <= 7) rowClass += " row-expiring-warning";
+        }
+
+        let statusBadge = `<span class="badge badge-gray">未訂閱</span>`;
+        if (!u.is_active) {
+          statusBadge = `<span class="badge badge-red">停權中</span>`;
+        } else if (u.is_subscriber) {
+          statusBadge = `<span class="badge badge-green">已訂閱</span>`;
+        } else if (u.latest_payment_status === "PENDING") {
+          statusBadge = `<span class="badge badge-amber">審核中</span>`;
+        }
+
+        const fullnameHtml = u.fullname
+          ? escapeHtml(u.fullname)
+          : `<span style="color: var(--text-muted);">【未填寫】</span>`;
+
+        const formattedCommLine =
+          u.is_subscriber && (u.community_name || "").trim()
+            ? `<div class="payment-sub">【社群會員】 ${escapeHtml(u.community_seq ?? "")}-${escapeHtml(u.community_name.trim())}</div>`
+            : `<div class="payment-sub">【非社群會員】 ${escapeHtml(u.username)}</div>`;
+
+        const hasPayment = Boolean(u.latest_payment_amount || u.latest_payment_last5);
+        let invoiceLine = "";
+        if (Number(u.latest_payment_invoice_type) === 2) {
+          invoiceLine = `<div class="payment-sub">二聯式發票${u.latest_payment_barcode ? ` | 載具：${escapeHtml(u.latest_payment_barcode)}` : ""}</div>`;
+        } else if (Number(u.latest_payment_invoice_type) === 3) {
+          invoiceLine = `<div class="payment-sub">三聯式發票 | 抬頭：${escapeHtml(u.latest_payment_company)} | 統編：${escapeHtml(u.latest_payment_tax_id)}</div>`;
+        }
+
+        const codeBox = u.community_code
+          ? `<div class="community-code-box"><span>社群驗證碼</span><span class="community-code-value">${escapeHtml(u.community_code)}</span></div>`
+          : "";
+
+        const paymentCellHtml = hasPayment
+          ? `<div class="payment-info">
+               <div class="payment-highlight">金額：$${escapeHtml(Number(u.latest_payment_amount || 0).toLocaleString("en-US", { maximumFractionDigits: 0 }))} | 後五碼：${escapeHtml(u.latest_payment_last5)}</div>
+               ${invoiceLine}
+               ${codeBox}
+             </div>`
+          : `<div class="payment-info">
+               <span style="color: var(--text-muted); font-size: 13px;">無轉帳紀錄</span>
+               ${codeBox}
+             </div>`;
+
+        let endDateHtml = `<span style="color: var(--text-muted); font-size: 13px;">-</span>`;
+        if (u.subscription_end_date && u.remaining_days !== null && u.remaining_days !== undefined) {
+          let countdownHtml = "";
+          if (u.remaining_days > 7) {
+            countdownHtml = `<span class="countdown-active">剩餘 ${escapeHtml(u.remaining_days)} 天</span>`;
+          } else if (u.remaining_days > 0) {
+            countdownHtml = `<span class="countdown-expiring">剩餘 ${escapeHtml(u.remaining_days)} 天</span>`;
+          } else if (u.remaining_days === 0) {
+            countdownHtml = `<span class="countdown-expiring">剩餘 0 天（今日到期）</span>`;
+          } else {
+            countdownHtml = `<span class="countdown-expired">已到期 ${escapeHtml(Math.abs(u.remaining_days))} 天</span>`;
+          }
+          endDateHtml = `<div class="sub-date-info"><span style="color: var(--text-main);">${escapeHtml(u.subscription_end_date)}</span>${countdownHtml}</div>`;
+        }
+
+        const receipts = Array.isArray(u.receipts) ? u.receipts : [];
+        let actionButtonsHtml = `
+          <button type="button" onclick="toggleReceiptRow(${u.id}, this)" class="btn-action btn-slate">截圖 (${receipts.length}) ▾</button>
+        `;
+        if (u.is_active) {
+          actionButtonsHtml += `<button type="button" onclick="sendPaymentReminder(${u.id}, '${escapeHtml(u.email)}', this)" class="btn-action btn-blue">通知繳費</button>`;
+        }
+        if (!u.is_active) {
+          actionButtonsHtml += `<button type="button" onclick="handleUserAction(${u.id}, 'restore', '確定要復原此帳號嗎？')" class="btn-action btn-amber">復原</button>`;
+        } else {
+          if (!u.is_subscriber && u.latest_payment_status === "PENDING") {
+            actionButtonsHtml += `<button type="button" onclick="upgradeUser(${u.id}, '${escapeHtml(u.email)}')" class="btn-action btn-green">開通權限</button>`;
+          }
+          actionButtonsHtml += `<button type="button" onclick="handleUserAction(${u.id}, 'suspend', '確定要停權此帳號嗎？')" class="btn-action btn-red">停權</button>`;
+        }
+
+        const seqCellHtml = showSeqCol
+          ? `<td>${
+              u.community_seq !== null && u.community_seq !== undefined && u.community_seq !== ""
+                ? `<span class="seq-badge">${escapeHtml(u.community_seq)}</span>`
+                : `<span class="badge badge-gray">尚未升級</span>`
+            }</td>`
+          : "";
+
+        const receiptsHtml = receipts.length
+          ? `<div class="receipt-list">${receipts
+              .map(
+                (r) => `
+                  <div class="receipt-card">
+                    <a href="${escapeHtml(r.image_url)}" target="_blank" rel="noopener noreferrer">
+                      <img src="${escapeHtml(r.image_url)}" alt="轉帳截圖" class="receipt-thumb" />
+                    </a>
+                    <div class="receipt-meta">
+                      <span class="receipt-time">上傳時間：${escapeHtml(r.created_at)}</span>
+                      <a href="${escapeHtml(r.image_url)}" target="_blank" rel="noopener noreferrer" class="receipt-url-link">${escapeHtml(r.image_url)}</a>
+                    </div>
+                  </div>
+                `
+              )
+              .join("")}</div>`
+          : `<span style="color: var(--text-muted); font-size: 12px;">此會員尚未上傳轉帳截圖。</span>`;
+
+        return `
+          <tr class="${rowClass}">
+            ${seqCellHtml}
+            <td>
+              <div class="user-info">
+                <span class="user-email">${escapeHtml(u.email)}</span>
+                <span class="user-fullname">全名：${fullnameHtml}</span>
+                ${formattedCommLine}
+                <span class="user-phone">${escapeHtml(u.phone_number || "未提供門號")}</span>
+              </div>
+            </td>
+            <td>${statusBadge}</td>
+            <td>${paymentCellHtml}</td>
+            <td style="color: var(--text-muted); font-size: 13px; white-space: nowrap;">${escapeHtml(u.date_joined || "-")}</td>
+            <td style="color: var(--text-main); font-size: 13px; white-space: nowrap;">${escapeHtml(u.subscription_period_label || "-")}</td>
+            <td>${endDateHtml}</td>
+            <td><div class="action-group">${actionButtonsHtml}</div></td>
+          </tr>
+          <tr id="receipt-row-${u.id}" class="receipt-expand-row">
+            <td colspan="${colSpanCount}" class="receipt-expand-cell">
+              <div class="receipt-panel">
+                <div class="receipt-panel-title">S3 轉帳截圖紀錄（${escapeHtml(u.email)}）</div>
+                ${receiptsHtml}
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  function renderPagination() {
+    const paginationEl = document.getElementById("api-pagination");
+    const prevBtn = document.getElementById("api-prev-btn");
+    const nextBtn = document.getElementById("api-next-btn");
+    const pageInfo = document.getElementById("api-page-info");
+    const pageNumbers = document.getElementById("api-page-numbers");
+
+    if (!paginationEl) return;
+
+    if (totalCount === 0) {
+      paginationEl.style.display = "none";
+      return;
+    }
+
+    paginationEl.style.display = "flex";
+    if (prevBtn) prevBtn.disabled = currentPage <= 1;
+    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+    if (pageInfo) pageInfo.textContent = `${currentPage} / ${totalPages}（共 ${totalCount} 筆）`;
+
+    if (pageNumbers) {
+      let html = "";
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button type="button" class="page-num-btn ${p === currentPage ? "is-active" : ""}" data-page="${p}">${p}</button>`;
+      }
+      pageNumbers.innerHTML = html;
+      pageNumbers.querySelectorAll(".page-num-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetPage = Number(btn.dataset.page);
+          if (targetPage !== currentPage) {
+            fetchUsersPage({ page: targetPage });
+          }
+        });
+      });
+    }
+  }
+
+  function syncUrlState() {
+    const url = new URL(window.location.href);
+    if (currentTab === "all") {
+      url.searchParams.delete("tab");
+      url.searchParams.delete("filter");
+    } else {
+      url.searchParams.set("tab", currentTab);
+    }
+
+    if (currentQuery) {
+      url.searchParams.set("q", currentQuery);
+    } else {
+      url.searchParams.delete("q");
+    }
+
+    if ((currentTab === "article" || currentTab === "community") && currentUngranted) {
+      url.searchParams.set("ungranted", "1");
+    } else {
+      url.searchParams.delete("ungranted");
+    }
+
+    if (currentTab === "community") {
+      url.searchParams.set("seq_sort", currentSeqSort);
+    } else {
+      url.searchParams.delete("seq_sort");
+    }
+
+    if (currentPage > 1) {
+      url.searchParams.set("page", String(currentPage));
+    } else {
+      url.searchParams.delete("page");
+    }
+
+    window.history.replaceState({}, "", url.toString());
+  }
+
+  async function fetchUsersPage({ page = 1 } = {}) {
+    currentPage = page;
+    syncUrlState();
+
+    const params = new URLSearchParams();
+    params.set("tab", currentTab);
+    params.set("page", String(currentPage));
+    params.set("page_size", String(DEFAULT_PAGE_SIZE));
+
+    if (currentQuery) {
+      params.set("q", currentQuery);
+    }
+    if ((currentTab === "article" || currentTab === "community") && currentUngranted) {
+      params.set("ungranted", "1");
+    }
+    if (currentTab === "community") {
+      params.set("seq_sort", currentSeqSort);
+    }
+
+    const summaryEl = document.getElementById("list-status-summary");
+    if (summaryEl) {
+      summaryEl.textContent = "載入中...";
+    }
+
+    try {
+      const response = await fetch(`${API_USERS_ENDPOINT}?${params.toString()}`, {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        showActionToast(data.error || data.detail || `載入會員資料失敗（HTTP ${response.status}）。`, false);
+        if (summaryEl) summaryEl.textContent = "審核訂閱轉帳與帳號權限";
+        return;
+      }
+      console.log(data)
+      currentItems = Array.isArray(data.results) ? data.results : [];
+      currentPage = Number(data.page || 1);
+      totalPages = Math.max(1, Number(data.total_pages || 1));
+      totalCount = Number(data.total_count || 0);
+
+      renderRows(currentItems);
+      renderPagination();
+
+      if (summaryEl) {
+        const tabLabel =
+          currentTab === "article"
+            ? "文章訂閱者"
+            : currentTab === "community"
+              ? "社群訂閱者"
+              : "全部會員";
+        const pendingLabel = currentUngranted ? "・尚未給權限" : "";
+        const searchLabel = currentQuery ? `・搜尋「${currentQuery}」` : "";
+        summaryEl.textContent = `${tabLabel}${pendingLabel}${searchLabel}（共 ${totalCount} 筆，每頁 ${DEFAULT_PAGE_SIZE} 筆）`;
+      }
+    } catch (error) {
+      showActionToast("網路連線發生錯誤，無法取得會員資料。", false);
+      if (summaryEl) summaryEl.textContent = "審核訂閱轉帳與帳號權限";
     }
   }
 
@@ -982,237 +1176,122 @@
       });
     }
 
-    const tableEl = document.getElementById("user-admin-table");
-    const currentFilter = tableEl ? tableEl.dataset.currentFilter : "";
-    const tbody = document.getElementById("user-table-body");
+    const tabButtons = document.querySelectorAll(".filter-btn[data-tab]");
+    const ungrantedLabel = document.getElementById("ungranted-filter-label");
+    const ungrantedCheckbox = document.getElementById("ungranted-only-checkbox");
     const searchInput = document.getElementById("user-search-input");
     const searchClearBtn = document.getElementById("user-search-clear");
-    const sortBtn = document.getElementById("sort-remaining-btn");
-    const sortIcon = document.getElementById("sort-remaining-icon");
+    const searchSubmitBtn = document.getElementById("user-search-submit");
+    const prevBtn = document.getElementById("api-prev-btn");
+    const nextBtn = document.getElementById("api-next-btn");
 
-    const seqSortBtn = document.getElementById("sort-community-seq-btn");
-    const seqSortIcon = document.getElementById("sort-community-seq-icon");
-    const ungrantedCheckbox = document.getElementById("ungranted-only-checkbox");
-    const clientEmptyRow = document.getElementById("client-empty-row");
-    const serverEmptyRow = document.getElementById("server-empty-row");
+    const initParams = new URLSearchParams(window.location.search);
+    const rawTab = (initParams.get("tab") || initParams.get("filter") || "all").toLowerCase();
+    currentTab = ["all", "article", "community"].includes(rawTab) ? rawTab : "all";
+    currentQuery = (initParams.get("q") || "").trim();
+    currentUngranted =
+      (currentTab === "article" || currentTab === "community") &&
+      initParams.get("ungranted") === "1";
+    currentSeqSort =
+      (initParams.get("seq_sort") || "asc").toLowerCase() === "desc" ? "desc" : "asc";
+    currentPage = Math.max(1, Number(initParams.get("page") || 1) || 1);
 
-    function getExpandRowForUser(userId) {
-      return tbody.querySelector(`tr.receipt-expand-row[data-parent-user-id="${userId}"]`);
+    if (searchInput) {
+      searchInput.value = currentQuery;
+    }
+    if (searchClearBtn) {
+      searchClearBtn.style.display = currentQuery ? "inline-flex" : "none";
+    }
+    if (ungrantedCheckbox) {
+      ungrantedCheckbox.checked = currentUngranted;
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const initialSeqSort = (urlParams.get("seq_sort") || "asc").toLowerCase() === "desc" ? "desc" : "asc";
-    const initialUngranted = currentFilter === "community" && urlParams.get("ungranted") === "1";
-
-    let seqSortDirection = initialSeqSort;
-    let onlyUngranted = initialUngranted;
-
-    function buildCommunityUrl({ page = null, seqSort = seqSortDirection, ungranted = onlyUngranted } = {}) {
-      const url = new URL(window.location.href);
-      if (currentFilter === "community") {
-        url.searchParams.set("seq_sort", seqSort === "desc" ? "desc" : "asc");
-        if (ungranted) {
-          url.searchParams.set("ungranted", "1");
-        } else {
-          url.searchParams.delete("ungranted");
-        }
-      }
-      if (page !== null && page !== undefined) {
-        url.searchParams.set("page", String(page));
-      } else {
-        url.searchParams.delete("page");
-      }
-      return url.toString();
-    }
-
-    function syncPaginationLinksWithCommunityState() {
-      const pageLinks = document.querySelectorAll(".js-sync-page-link");
-      pageLinks.forEach((link) => {
-        const targetPage = link.dataset.page;
-        link.href = buildCommunityUrl({
-          page: targetPage,
-          seqSort: seqSortDirection,
-          ungranted: onlyUngranted,
-        });
+    function updateTabUI() {
+      tabButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === currentTab);
       });
-    }
-
-    function navigateWithQuery(keyword) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("page");
-      if (keyword) {
-        url.searchParams.set("q", keyword);
-      } else {
-        url.searchParams.delete("q");
-      }
-      if (currentFilter === "community") {
-        url.searchParams.set("seq_sort", seqSortDirection);
-        if (onlyUngranted) {
-          url.searchParams.set("ungranted", "1");
-        } else {
-          url.searchParams.delete("ungranted");
+      if (ungrantedLabel) {
+        const showUngranted = currentTab === "article" || currentTab === "community";
+        ungrantedLabel.classList.toggle("is-visible", showUngranted);
+        if (!showUngranted) {
+          currentUngranted = false;
+          if (ungrantedCheckbox) ungrantedCheckbox.checked = false;
         }
       }
-      window.location.href = url.toString();
+    }
+
+    function triggerSearchFromInput() {
+      currentQuery = searchInput ? searchInput.value.trim() : "";
+      if (searchClearBtn) {
+        searchClearBtn.style.display = currentQuery ? "inline-flex" : "none";
+      }
+      fetchUsersPage({ page: 1 });
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab || "all";
+        remainingSortDirection = null;
+        updateTabUI();
+        fetchUsersPage({ page: 1 });
+      });
+    });
+
+    if (ungrantedCheckbox) {
+      ungrantedCheckbox.addEventListener("change", () => {
+        currentUngranted = ungrantedCheckbox.checked;
+        fetchUsersPage({ page: 1 });
+      });
     }
 
     if (searchInput) {
       searchInput.addEventListener("input", () => {
-        const keyword = searchInput.value.trim();
-        searchClearBtn.style.display = keyword ? "inline-flex" : "none";
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => {
-          navigateWithQuery(keyword);
-        }, 350);
+        if (searchClearBtn) {
+          searchClearBtn.style.display = searchInput.value.trim() ? "inline-flex" : "none";
+        }
       });
 
       searchInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          clearTimeout(searchTimer);
-          navigateWithQuery(searchInput.value.trim());
+          triggerSearchFromInput();
         }
+      });
+    }
+
+    if (searchSubmitBtn) {
+      searchSubmitBtn.addEventListener("click", () => {
+        triggerSearchFromInput();
       });
     }
 
     if (searchClearBtn) {
       searchClearBtn.addEventListener("click", () => {
-        clearTimeout(searchTimer);
-        searchInput.value = "";
+        if (searchInput) searchInput.value = "";
         searchClearBtn.style.display = "none";
-        navigateWithQuery("");
+        currentQuery = "";
+        fetchUsersPage({ page: 1 });
       });
     }
 
-    let searchTimer = null;
-
-    function applyCommunityTableState() {
-      if (currentFilter !== "community") return;
-
-      if (seqSortIcon) {
-        seqSortIcon.textContent = seqSortDirection === "asc" ? "↑" : "↓";
-      }
-      if (ungrantedCheckbox) {
-        ungrantedCheckbox.checked = onlyUngranted;
-      }
-      syncPaginationLinksWithCommunityState();
-
-      const allRows = Array.from(tbody.querySelectorAll("tr.user-row"));
-      const withSeqRows = [];
-      const unupgradedRows = [];
-
-      allRows.forEach((row) => {
-        const rawSeq = row.dataset.communitySeq;
-        const hasSeq = rawSeq !== undefined && rawSeq !== "" && !Number.isNaN(Number(rawSeq));
-        const isUpgraded = row.dataset.isUpgraded === "1";
-        if (hasSeq && isUpgraded) {
-          withSeqRows.push(row);
-        } else {
-          unupgradedRows.push(row);
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        if (currentPage > 1) {
+          fetchUsersPage({ page: currentPage - 1 });
         }
       });
+    }
 
-      withSeqRows.sort((a, b) => {
-        const seqA = Number(a.dataset.communitySeq);
-        const seqB = Number(b.dataset.communitySeq);
-        return seqSortDirection === "asc" ? seqA - seqB : seqB - seqA;
-      });
-
-      const orderedRows = [...withSeqRows, ...unupgradedRows];
-      orderedRows.forEach((row) => {
-        const expandRow = getExpandRowForUser(row.dataset.userId);
-        tbody.appendChild(row);
-        if (expandRow) {
-          tbody.appendChild(expandRow);
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        if (currentPage < totalPages) {
+          fetchUsersPage({ page: currentPage + 1 });
         }
       });
-      if (clientEmptyRow) {
-        tbody.appendChild(clientEmptyRow);
-      }
-
-      let visibleCount = 0;
-      orderedRows.forEach((row) => {
-        const isPendingUngranted =
-          row.dataset.latestPaymentStatus === "PENDING" &&
-          row.dataset.isSubscriber === "0";
-        const isVisible = !onlyUngranted || isPendingUngranted;
-        row.style.display = isVisible ? "" : "none";
-        const expandRow = getExpandRowForUser(row.dataset.userId);
-        if (expandRow && !isVisible) {
-          expandRow.classList.remove("is-open");
-        }
-        if (isVisible) visibleCount += 1;
-      });
-
-      if (serverEmptyRow) {
-        serverEmptyRow.style.display = "none";
-      }
-      if (clientEmptyRow) {
-        clientEmptyRow.style.display = visibleCount === 0 ? "" : "none";
-      }
     }
 
-    if (currentFilter === "community") {
-      applyCommunityTableState();
-
-      if (seqSortBtn) {
-        seqSortBtn.addEventListener("click", () => {
-          seqSortDirection = seqSortDirection === "asc" ? "desc" : "asc";
-          window.location.href = buildCommunityUrl({
-            page: 1,
-            seqSort: seqSortDirection,
-            ungranted: onlyUngranted,
-          });
-        });
-      }
-
-      if (ungrantedCheckbox) {
-        ungrantedCheckbox.addEventListener("change", () => {
-          onlyUngranted = ungrantedCheckbox.checked;
-          window.location.href = buildCommunityUrl({
-            page: 1,
-            seqSort: seqSortDirection,
-            ungranted: onlyUngranted,
-          });
-        });
-      }
-    }
-
-    let sortDirection = null;
-
-    if (sortBtn) {
-      sortBtn.addEventListener("click", () => {
-        sortDirection = sortDirection === "asc" ? "desc" : "asc";
-        sortBtn.classList.add("is-sorted");
-        sortIcon.textContent = sortDirection === "asc" ? "↑" : "↓";
-        if (seqSortBtn) seqSortBtn.classList.remove("is-sorted");
-        if (seqSortIcon) seqSortIcon.textContent = "⇅";
-
-        const rows = Array.from(tbody.querySelectorAll("tr.user-row"));
-        rows.sort((a, b) => {
-          const rawA = a.dataset.remainingDays;
-          const rawB = b.dataset.remainingDays;
-          const hasA = rawA !== undefined && rawA !== "";
-          const hasB = rawB !== undefined && rawB !== "";
-
-          if (!hasA && !hasB) return 0;
-          if (!hasA) return 1;
-          if (!hasB) return -1;
-
-          const numA = Number(rawA);
-          const numB = Number(rawB);
-          return sortDirection === "asc" ? numA - numB : numB - numA;
-        });
-
-        rows.forEach((row) => {
-          const expandRow = getExpandRowForUser(row.dataset.userId);
-          tbody.appendChild(row);
-          if (expandRow) {
-            tbody.appendChild(expandRow);
-          }
-        });
-      });
-    }
+    updateTabUI();
+    fetchUsersPage({ page: currentPage });
   });
 </script>
 {% endblock %}
