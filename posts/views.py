@@ -266,7 +266,6 @@ class InternalUserAPIView(AdminRequiredMixin, APIView):
             to_attr="receipts",
         )
 
-        # 單次查詢上限 1,000 人；若有搜尋則用 WHERE 縮小範圍，並以 prefetch_related 避免 N+1
         qs = User.objects.filter(is_superuser=False)
         if search_query:
             qs = qs.filter(
@@ -283,12 +282,12 @@ class InternalUserAPIView(AdminRequiredMixin, APIView):
             )[:1000]
         )
 
-        def match_tab_and_ungranted(u):
+        def matches_tab(u, target_tab, pending_only=False):
             latest_p = u.latest_payments[0] if u.latest_payments else None
             has_seq = u.community_seq is not None
             has_code = bool((u.community_code or "").strip())
 
-            if tab == "all":
+            if target_tab == "all":
                 return True
 
             if latest_p is None:
@@ -297,8 +296,8 @@ class InternalUserAPIView(AdminRequiredMixin, APIView):
             p_status = latest_p.status
             p_is_community = bool(latest_p.is_community)
 
-            if tab == "article":
-                if only_ungranted:
+            if target_tab == "article":
+                if pending_only:
                     return (
                         p_status == SubscriptionPayment.Status.PENDING
                         and not p_is_community
@@ -310,8 +309,8 @@ class InternalUserAPIView(AdminRequiredMixin, APIView):
                     and not has_code
                 )
 
-            # tab == "community"
-            if only_ungranted:
+            # target_tab == "community"
+            if pending_only:
                 return p_status == SubscriptionPayment.Status.PENDING and p_is_community
             return (
                 p_status == SubscriptionPayment.Status.COMPLETED
@@ -320,7 +319,19 @@ class InternalUserAPIView(AdminRequiredMixin, APIView):
                 and has_code
             )
 
-        filtered_users = [u for u in users_pool if match_tab_and_ungranted(u)]
+        counts = {
+            "all": len(users_pool),
+            "article": sum(
+                1 for u in users_pool if matches_tab(u, "article", pending_only=False)
+            ),
+            "community": sum(
+                1 for u in users_pool if matches_tab(u, "community", pending_only=False)
+            ),
+        }
+
+        filtered_users = [
+            u for u in users_pool if matches_tab(u, tab, pending_only=only_ungranted)
+        ]
 
         if tab == "community":
             with_seq = [
@@ -443,6 +454,7 @@ class InternalUserAPIView(AdminRequiredMixin, APIView):
                 "total_pages": paginator.num_pages,
                 "has_previous": page_obj.has_previous(),
                 "has_next": page_obj.has_next(),
+                "counts": counts,
                 "results": results,
             },
             status=status.HTTP_200_OK,

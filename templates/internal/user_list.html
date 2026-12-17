@@ -96,6 +96,11 @@
     color: white;
     border-color: var(--text-main);
   }
+  .tab-count {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
 
   .ungranted-filter-label {
     display: none;
@@ -611,12 +616,15 @@
   <div class="filter-bar">
     <button type="button" class="filter-btn active" data-tab="all">
       <span>全部會員</span>
+      <span class="tab-count" id="tab-count-all">(0)</span>
     </button>
     <button type="button" class="filter-btn" data-tab="article">
       <span>文章訂閱者</span>
+      <span class="tab-count" id="tab-count-article">(0)</span>
     </button>
     <button type="button" class="filter-btn" data-tab="community">
       <span>社群訂閱者</span>
+      <span class="tab-count" id="tab-count-community">(0)</span>
     </button>
 
     <label id="ungranted-filter-label" class="ungranted-filter-label" for="ungranted-only-checkbox">
@@ -698,13 +706,14 @@
   }
 
   function escapeHtml(val) {
-    return String(val == null ? "" : val).replace(/[&<>"']/g, (ch) => ({
+    const map = {
       "&": "&",
       "<": "<",
       ">": ">",
       '"': "\"",
       "'": "'",
-    }[ch]));
+    };
+    return String(val == null ? "" : val).replace(/[&<>"']/g, (ch) => map[ch]);
   }
 
   function showActionToast(message, isSuccess = true) {
@@ -800,6 +809,23 @@
       }
     } catch (error) {
       alert("網路連線發生錯誤。");
+    }
+  }
+
+  function renderTabCounts(counts) {
+    if (!counts || typeof counts !== "object") return;
+    const allEl = document.getElementById("tab-count-all");
+    const articleEl = document.getElementById("tab-count-article");
+    const communityEl = document.getElementById("tab-count-community");
+
+    if (allEl && counts.all !== undefined) {
+      allEl.textContent = `(${Number(counts.all)})`;
+    }
+    if (articleEl && counts.article !== undefined) {
+      articleEl.textContent = `(${Number(counts.article)})`;
+    }
+    if (communityEl && counts.community !== undefined) {
+      communityEl.textContent = `(${Number(counts.community)})`;
     }
   }
 
@@ -920,7 +946,7 @@
         const formattedCommLine =
           u.is_subscriber && (u.community_name || "").trim()
             ? `<div class="payment-sub">【社群會員】 ${escapeHtml(u.community_seq ?? "")}-${escapeHtml(u.community_name.trim())}</div>`
-            : `<div class="payment-sub">【非社群會員】 ${escapeHtml(u.username)}</div>`;
+            : `<div class="payment-sub">【文章會員】 ${escapeHtml(u.username)}</div>`;
 
         const hasPayment = Boolean(u.latest_payment_amount || u.latest_payment_last5);
         let invoiceLine = "";
@@ -1141,12 +1167,13 @@
         if (summaryEl) summaryEl.textContent = "審核訂閱轉帳與帳號權限";
         return;
       }
-      console.log(data)
+
       currentItems = Array.isArray(data.results) ? data.results : [];
       currentPage = Number(data.page || 1);
       totalPages = Math.max(1, Number(data.total_pages || 1));
       totalCount = Number(data.total_count || 0);
 
+      renderTabCounts(data.counts);
       renderRows(currentItems);
       renderPagination();
 
