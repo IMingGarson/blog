@@ -114,9 +114,7 @@
         class="bg-white rounded-[24px] sm:rounded-[28px] shadow-[0_2px_16px_rgba(0,0,0,0.03)] border border-black/[0.05] overflow-hidden mb-7 sm:mb-9"
       >
         <div class="p-6 sm:p-8 bg-gradient-to-b from-[#FAFAFC] to-white">
-          <!-- 主水平列：Avatar 與名稱 / Input 始終保持同一水平軸 -->
           <div class="flex items-center gap-3.5 sm:gap-5">
-            <!-- 頭像首字徽章 -->
             <div
               id="profile-avatar-badge"
               class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-[#1D1D1F] text-white flex items-center justify-center text-lg sm:text-2xl font-bold tracking-tight shadow-sm shrink-0 select-none"
@@ -125,7 +123,6 @@
             </div>
 
             <div class="flex-1 min-w-0">
-              <!-- 檢視態 -->
               <div id="username-view-panel">
                 <button
                   type="button"
@@ -172,7 +169,6 @@
                 </button>
               </div>
 
-              <!-- 編輯態主列：Input 直接與左側 Avatar 水平對齊 -->
               <div id="username-edit-header" class="hidden">
                 <div class="flex items-center justify-between gap-2 mb-1.5">
                   <label
@@ -204,7 +200,6 @@
             </div>
           </div>
 
-          <!-- 編輯態附屬列：按鈕與規則說明往下展開，不影響 Avatar 水平位置 -->
           <div id="username-edit-panel" class="hidden mt-3 sm:pl-[84px]">
             <form id="username-update-form" class="space-y-2.5">
               <div class="flex items-center justify-end gap-2">
@@ -229,7 +224,6 @@
             </form>
           </div>
 
-          <!-- 狀態回饋訊息（更新成功或驗證錯誤） -->
           <div
             id="username-status-message"
             class="hidden mt-3 sm:pl-[84px] text-xs sm:text-[13px] font-medium rounded-2xl px-4 py-2.5 transition-all"
@@ -248,9 +242,9 @@
         </h2>
 
         {% if user.is_subscriber %}
-        <!-- 已訂閱狀態 -->
+        {% with end_date=subscription_end_date|default:user.subscription_end_date is_comm_sub=user.community_code|yesno:"1,0" %}
         <div
-          class="mt-5 p-5 sm:p-6 bg-amber-50/80 rounded-2xl border border-amber-200/70 space-y-2"
+          class="mt-5 p-5 sm:p-6 bg-amber-50/80 rounded-2xl border border-amber-200/70 space-y-4"
         >
           <div class="flex items-center">
             <span class="text-2xl mr-3">★</span>
@@ -258,24 +252,97 @@
               Premium 會員
             </h3>
           </div>
+
           <p class="text-amber-800 text-sm">
-            您已解鎖全站文章內容，感謝您的訂閱支持。
+            {% if user.community_code and user.community_seq is not None %}
+              您已解鎖全站文章與社群內容，感謝您的訂閱支持。
+            {% else %}
+              您已解鎖全站文章內容，感謝您的訂閱支持。
+            {% endif %}
           </p>
-          {% if user.community_code and user.community_seq is not None %}
-          <div class="mt-4 p-4 rounded-2xl bg-white/85 border border-amber-200/80 space-y-2">
-            <div class="flex items-center justify-start gap-2">
-              <span class="text-xs font-semibold text-amber-900">社群編號：
-              </span>
-              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 font-mono text-xs font-bold tracking-wider">
-                {{ user.community_seq }}
-              </span>
+
+          <div
+            class="p-4 sm:p-5 rounded-2xl bg-white/90 border border-amber-200/80 space-y-4 shadow-[0_1px_8px_rgba(0,0,0,0.02)]"
+          >
+            {% if user.community_code and user.community_seq is not None %}
+            <div
+              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-black/[0.06]"
+            >
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-[#6E6E73]">社群編號</span>
+                <span
+                  class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 font-mono text-xs font-bold tracking-wider"
+                >
+                  {{ user.community_seq }}
+                </span>
+              </div>
+              <p
+                class="text-xs sm:text-[13px] text-[#1D1D1F] font-medium leading-relaxed"
+              >
+                注意：請於群組內將名稱改成<span
+                  class="font-mono font-bold px-1 py-0.5 text-amber-950"
+                  >{{ user.community_seq }}-{{ user.community_name }}</span
+                >，方便管理員辨識
+              </p>
             </div>
-            <p class="text-xs sm:text-[13px] text-amber-950 font-medium leading-relaxed">
-              注意：請於群組內將名稱改成<span class="font-mono font-bold px-1.5 py-0.5 rounded-md bg-amber-100/90 text-amber-950">{{ user.community_seq }}-{{ user.community_name }}</span>，方便管理員辨識
-            </p>
+            {% endif %}
+
+            <!-- 訂閱細節與到期提醒（文章、社群皆顯示；RWD：手機 1 欄、平板/PC 3 欄） -->
+            <div class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                <div class="p-3.5 rounded-xl bg-[#F5F5F7]/85">
+                  <div class="text-[11px] font-medium text-[#86868B]">
+                    訂閱類型
+                  </div>
+                  <div
+                    class="text-sm sm:text-base font-bold text-[#1D1D1F] mt-0.5"
+                  >
+                    {% if user.community_code and user.community_seq is not None %}
+                      訂閱社群
+                    {% else %}
+                      訂閱文章
+                    {% endif %}
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-[#F5F5F7]/85">
+                  <div class="text-[11px] font-medium text-[#86868B]">
+                    訂閱方案
+                  </div>
+                  <div
+                    class="text-sm sm:text-base font-bold text-[#1D1D1F] mt-0.5"
+                  >
+                    {% if latest_completed_payment %}
+                      {% if latest_completed_payment.subscription_period == 1 %}
+                        一個月
+                      {% elif latest_completed_payment.subscription_period == 3 %}
+                        三個月
+                      {% elif latest_completed_payment.subscription_period == 2 %}
+                        一年
+                      {% else %}
+                        {{ latest_completed_payment.get_subscription_period_display }}
+                      {% endif %}
+                    {% else %}
+                      一般方案
+                    {% endif %}
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-[#F5F5F7]/85">
+                  <div class="text-[11px] font-medium text-[#86868B]">
+                    訂閱到期日
+                  </div>
+                  <div
+                    class="text-sm sm:text-base font-bold text-[#1D1D1F] mt-0.5 tabular-nums"
+                  >
+                    {% if end_date %}{{ end_date|date:"Y/m/d" }}{% else %}未設定{% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          {% endif %}
         </div>
+        {% endwith %}
         {% else %}
         <!-- 審核中（PENDING）顯示卡片：進頁即依 has_pending_payment 顯示 -->
         <div
@@ -380,7 +447,7 @@
               </div>
             </div>
 
-            <!-- Highlight 金額與訂閱期間（金額置入「目前選定方案」框框內並 Highlight） -->
+            <!-- Highlight 金額與訂閱期間 -->
             <div
               class="mb-5 sm:mb-6 p-4 sm:p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4"
             >
@@ -447,7 +514,6 @@
                 />
               </div>
 
-              <!-- 選擇「訂閱社群」時顯示於全名下方：自動帶入使用者名稱、不可修改、改以 Tag/Label 說明 -->
               <div id="community-name-field">
                 <div class="flex items-center justify-between gap-2 mb-1.5">
                   <label
@@ -491,7 +557,6 @@
                 />
               </div>
 
-              <!-- 轉帳截圖上傳欄位（必填） -->
               <div>
                 <label
                   for="receipt_image"
@@ -549,7 +614,6 @@
                 </select>
               </div>
 
-              <!-- 二聯式欄位（預設先隱藏） -->
               <div id="b2c-fields" class="space-y-4 hidden">
                 <div>
                   <label
@@ -567,7 +631,6 @@
                 </div>
               </div>
 
-              <!-- 三聯式欄位 -->
               <div id="b2b-fields" class="space-y-4 hidden">
                 <div>
                   <label
@@ -601,7 +664,6 @@
                 </div>
               </div>
 
-              <!-- 記住此次內容 -->
               <div class="flex items-center gap-2.5 pt-1 min-h-[36px]">
                 <input
                   type="checkbox"
@@ -640,44 +702,14 @@
 
       const PRICE_TABLE = {
         community: {
-          1: {
-            amount: 1199,
-            text: "1,199",
-            periodLabel: "一個月",
-            planLabel: "訂閱社群",
-          },
-          3: {
-            amount: 3597,
-            text: "3,597",
-            periodLabel: "三個月",
-            planLabel: "訂閱社群",
-          },
-          2: {
-            amount: 13999,
-            text: "13,999",
-            periodLabel: "一年",
-            planLabel: "訂閱社群",
-          },
+          1: { amount: 1199, text: "1,199", periodLabel: "一個月", planLabel: "訂閱社群" },
+          3: { amount: 3597, text: "3,597", periodLabel: "三個月", planLabel: "訂閱社群" },
+          2: { amount: 13999, text: "13,999", periodLabel: "一年", planLabel: "訂閱社群" },
         },
         article: {
-          1: {
-            amount: 299,
-            text: "299",
-            periodLabel: "一個月",
-            planLabel: "訂閱文章",
-          },
-          3: {
-            amount: 897,
-            text: "897",
-            periodLabel: "三個月",
-            planLabel: "訂閱文章",
-          },
-          2: {
-            amount: 3299,
-            text: "3,299",
-            periodLabel: "一年",
-            planLabel: "訂閱文章",
-          },
+          1: { amount: 299, text: "299", periodLabel: "一個月", planLabel: "訂閱文章" },
+          3: { amount: 897, text: "897", periodLabel: "三個月", planLabel: "訂閱文章" },
+          2: { amount: 3299, text: "3,299", periodLabel: "一年", planLabel: "訂閱文章" },
         },
       };
 
@@ -700,7 +732,7 @@
         validInvoiceTypes: [2, 3],
       };
 
-      const MAX_RECEIPT_SIZE = 5 * 1024 * 1024; // 5MB
+      const MAX_RECEIPT_SIZE = 5 * 1024 * 1024;
       const ALLOWED_RECEIPT_TYPES = ["image/jpeg", "image/png"];
       const ALLOWED_RECEIPT_EXTS = [".jpg", ".jpeg", ".png"];
 
@@ -711,9 +743,7 @@
           for (let i = 0; i < cookies.length; i++) {
             const cookie = cookies[i].trim();
             if (cookie.substring(0, name.length + 1) === name + "=") {
-              cookieValue = decodeURIComponent(
-                cookie.substring(name.length + 1),
-              );
+              cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
               break;
             }
           }
@@ -721,44 +751,22 @@
         return cookieValue;
       }
 
-      function enterPendingReviewUI(message, communityCode, communitySeq) {
+      function enterPendingReviewUI(message, communityCode, communitySeq, isCommunityPlan = false) {
         const setupWrapper = document.getElementById("payment-setup-wrapper");
         const pendingCard = document.getElementById("pending-review-card");
         const pendingMsgEl = document.getElementById("pending-review-message");
         const codeBox = document.getElementById("pending-community-code-box");
-        const codeValue = document.getElementById(
-          "pending-community-code-value",
-        );
-        const seqValue = document.getElementById(
-          "pending-community-seq-value",
-        );
-        const renameHint = document.getElementById(
-          "pending-community-rename-hint",
-        );
-
-        const resolvedSeq =
-          communitySeq !== undefined && communitySeq !== null && communitySeq !== ""
-            ? String(communitySeq)
-            : currentCommunitySeq || "{community_seq}";
-        const resolvedName =
-          Array.from(currentUsername || "").slice(0, 15).join("") ||
-          "{community_name}";
+        const codeValue = document.getElementById("pending-community-code-value");
 
         if (setupWrapper) setupWrapper.classList.add("hidden");
         if (pendingMsgEl && message) {
           pendingMsgEl.textContent = message;
         }
-        if (seqValue) {
-          seqValue.textContent =
-            communitySeq !== undefined && communitySeq !== null && communitySeq !== ""
-              ? String(communitySeq)
-              : currentCommunitySeq || "核准後分派";
-        }
-        if (renameHint) {
-          renameHint.textContent = `請將群組內名稱改成${resolvedSeq}-${resolvedName}，方便管理員辨識`;
+        if (communitySeq !== undefined && communitySeq !== null && communitySeq !== "") {
+          currentCommunitySeq = String(communitySeq);
         }
         if (codeBox && codeValue) {
-          if (communityCode || isCommunity) {
+          if (communityCode || isCommunityPlan) {
             codeValue.textContent = communityCode || "審核通過後提供";
             codeBox.classList.remove("hidden");
           } else {
@@ -769,136 +777,72 @@
       }
 
       function validatePayload(payload) {
-        if (!payload.customer_fullname) {
-          return "請輸入全名。";
-        }
-        if (
-          payload.customer_fullname.length >
-          PAYLOAD_CONSTRAINTS.customerFullnameMaxLen
-        ) {
+        if (!payload.customer_fullname) return "請輸入全名。";
+        if (payload.customer_fullname.length > PAYLOAD_CONSTRAINTS.customerFullnameMaxLen) {
           return "全名不可超過 255 個字元。";
         }
-
         if (payload.is_community) {
-          if (
-            !payload.customer_community_name ||
-            !payload.customer_community_name.trim()
-          ) {
+          if (!payload.customer_community_name || !payload.customer_community_name.trim()) {
             return "選擇訂閱社群時必須有有效的使用者名稱作為社群名稱，請先於上方設定。";
           }
-          if (
-            !PAYLOAD_CONSTRAINTS.communityNameRegex.test(
-              payload.customer_community_name,
-            )
-          ) {
+          if (!PAYLOAD_CONSTRAINTS.communityNameRegex.test(payload.customer_community_name)) {
             return "社群名稱限 1～15 個字元，可含半形空白與特殊符號，不可使用全形字元或 Emoji。";
           }
         }
-
-        if (
-          !PAYLOAD_CONSTRAINTS.validPeriods.includes(
-            payload.subscription_period,
-          )
-        ) {
+        if (!PAYLOAD_CONSTRAINTS.validPeriods.includes(payload.subscription_period)) {
           return "訂閱週期僅支援一個月、三個月或一年。";
         }
-
-        if (
-          !PAYLOAD_CONSTRAINTS.accountLast5Regex.test(payload.account_last_5)
-        ) {
+        if (!PAYLOAD_CONSTRAINTS.accountLast5Regex.test(payload.account_last_5)) {
           return "請輸入正確的帳號後五碼（5 位數字）。";
         }
-
         const tierKey = payload.is_community ? "community" : "article";
-        const expectedAmount =
-          PRICE_TABLE[tierKey][payload.subscription_period]?.amount;
-        if (
-          typeof payload.amount !== "number" ||
-          payload.amount !== expectedAmount
-        ) {
+        const expectedAmount = PRICE_TABLE[tierKey][payload.subscription_period]?.amount;
+        if (typeof payload.amount !== "number" || payload.amount !== expectedAmount) {
           return "訂閱金額與選定方案不符。";
         }
-
-        if (
-          !PAYLOAD_CONSTRAINTS.validInvoiceTypes.includes(payload.invoice_type)
-        ) {
+        if (!PAYLOAD_CONSTRAINTS.validInvoiceTypes.includes(payload.invoice_type)) {
           return "發票類型僅支援二聯式或三聯式。";
         }
-
         if (payload.invoice_type === 2) {
           if (
             payload.invoice_mobile_barcode &&
-            !PAYLOAD_CONSTRAINTS.mobileBarcodeRegex.test(
-              payload.invoice_mobile_barcode,
-            )
+            !PAYLOAD_CONSTRAINTS.mobileBarcodeRegex.test(payload.invoice_mobile_barcode)
           ) {
             return "手機條碼載具格式錯誤（應為 / 開頭加上 7 碼英數字）。";
           }
         } else if (payload.invoice_type === 3) {
-          if (!payload.invoice_company_name) {
-            return "三聯式發票必須填寫公司抬頭。";
-          }
-          if (
-            payload.invoice_company_name.length >
-            PAYLOAD_CONSTRAINTS.companyNameMaxLen
-          ) {
+          if (!payload.invoice_company_name) return "三聯式發票必須填寫公司抬頭。";
+          if (payload.invoice_company_name.length > PAYLOAD_CONSTRAINTS.companyNameMaxLen) {
             return "公司抬頭不可超過 100 個字元。";
           }
           if (!PAYLOAD_CONSTRAINTS.taxIdRegex.test(payload.invoice_tax_id)) {
             return "三聯式發票必須填寫 8 碼統一編號。";
           }
         }
-
         return null;
       }
 
       document.addEventListener("DOMContentLoaded", async () => {
-        const usernameViewPanel = document.getElementById(
-          "username-view-panel",
-        );
-        const usernameEditHeader = document.getElementById(
-          "username-edit-header",
-        );
-        const usernameEditPanel = document.getElementById(
-          "username-edit-panel",
-        );
-        const usernameEditTrigger = document.getElementById(
-          "username-edit-trigger",
-        );
-        const usernameCancelBtn = document.getElementById(
-          "username-cancel-btn",
-        );
+        const usernameViewPanel = document.getElementById("username-view-panel");
+        const usernameEditHeader = document.getElementById("username-edit-header");
+        const usernameEditPanel = document.getElementById("username-edit-panel");
+        const usernameEditTrigger = document.getElementById("username-edit-trigger");
+        const usernameCancelBtn = document.getElementById("username-cancel-btn");
         const usernameForm = document.getElementById("username-update-form");
         const usernameInput = document.getElementById("profile_username_input");
         const usernameSaveBtn = document.getElementById("username-save-btn");
-        const usernameStatusMsg = document.getElementById(
-          "username-status-message",
-        );
-        const usernameCharCounter = document.getElementById(
-          "username-char-counter",
-        );
+        const usernameStatusMsg = document.getElementById("username-status-message");
+        const usernameCharCounter = document.getElementById("username-char-counter");
         const avatarBadge = document.getElementById("profile-avatar-badge");
 
         const tabCommunity = document.getElementById("tab-community");
         const tabArticle = document.getElementById("tab-article");
-        const communityNameField = document.getElementById(
-          "community-name-field",
-        );
-        const communityNameInput = document.getElementById(
-          "customer_community_name",
-        );
-        const formCommunitySeqValue = document.getElementById(
-          "form-community-seq-value",
-        );
-        const communityRenameInstruction = document.getElementById(
-          "community-rename-instruction",
-        );
+        const communityNameField = document.getElementById("community-name-field");
+        const communityNameInput = document.getElementById("customer_community_name");
         const periodButtons = document.querySelectorAll(".period-btn");
         const highlightPeriod = document.getElementById("highlight-period");
         const highlightAmount = document.getElementById("highlight-amount");
-        const transferInstruction = document.getElementById(
-          "transfer-instruction",
-        );
+        const transferInstruction = document.getElementById("transfer-instruction");
 
         const invoiceTypeSelect = document.getElementById("invoice_type");
         const b2cFields = document.getElementById("b2c-fields");
@@ -907,12 +851,8 @@
         const receiptInput = document.getElementById("receipt_image");
         const clearReceiptBtn = document.getElementById("clear-receipt-btn");
         const receiptHint = document.getElementById("receipt-hint");
-        const receiptPreviewWrap = document.getElementById(
-          "receipt-preview-wrap",
-        );
-        const receiptPreviewImg = document.getElementById(
-          "receipt-preview-img",
-        );
+        const receiptPreviewWrap = document.getElementById("receipt-preview-wrap");
+        const receiptPreviewImg = document.getElementById("receipt-preview-img");
 
         let isCommunity = true;
         let selectedPeriod = 1;
@@ -924,64 +864,36 @@
           if (!usernameInput || !usernameCharCounter) return;
           const len = usernameInput.value.length;
           usernameCharCounter.textContent = `${len} / 15`;
-          if (
-            len > 0 &&
-            !USERNAME_CONSTRAINTS.regex.test(usernameInput.value)
-          ) {
-            usernameCharCounter.className =
-              "text-[11px] font-mono text-red-600 font-semibold tabular-nums";
+          if (len > 0 && !USERNAME_CONSTRAINTS.regex.test(usernameInput.value)) {
+            usernameCharCounter.className = "text-[11px] font-mono text-red-600 font-semibold tabular-nums";
           } else {
-            usernameCharCounter.className =
-              "text-[11px] font-mono text-[#86868B] tabular-nums";
+            usernameCharCounter.className = "text-[11px] font-mono text-[#86868B] tabular-nums";
           }
         }
 
         function syncCommunityUsernameInput() {
-          const syncedValue = Array.from(currentUsername || "")
-            .slice(0, 15)
-            .join("");
-          if (communityNameInput) {
-            communityNameInput.value = syncedValue;
-            communityNameInput.readOnly = true;
-            communityNameInput.setAttribute("aria-readonly", "true");
-          }
-          const seqLabel = currentCommunitySeq || "{community_seq}";
-          const nameLabel = syncedValue || "{community_name}";
-          if (formCommunitySeqValue) {
-            formCommunitySeqValue.textContent =
-              currentCommunitySeq || "審核通過後自動分派";
-          }
-          if (communityRenameInstruction) {
-            communityRenameInstruction.textContent = `請將群組內名稱改成${seqLabel}-${nameLabel}，方便管理員辨識`;
-          }
+          if (!communityNameInput) return;
+          const syncedValue = Array.from(currentUsername || "").slice(0, 15).join("");
+          communityNameInput.value = syncedValue;
+          communityNameInput.readOnly = true;
+          communityNameInput.setAttribute("aria-readonly", "true");
         }
 
         function openUsernameEditor() {
-          if (
-            !usernameViewPanel ||
-            !usernameEditPanel ||
-            !usernameEditHeader ||
-            !usernameInput
-          )
-            return;
+          if (!usernameViewPanel || !usernameEditPanel || !usernameEditHeader || !usernameInput) return;
           usernameInput.value = currentUsername;
           updateUsernameCounter();
-          if (usernameStatusMsg) {
-            usernameStatusMsg.classList.add("hidden");
-          }
+          if (usernameStatusMsg) usernameStatusMsg.classList.add("hidden");
           usernameViewPanel.classList.add("hidden");
           usernameEditHeader.classList.remove("hidden");
           usernameEditPanel.classList.remove("hidden");
-          if (usernameEditTrigger) {
-            usernameEditTrigger.setAttribute("aria-expanded", "true");
-          }
+          if (usernameEditTrigger) usernameEditTrigger.setAttribute("aria-expanded", "true");
           usernameInput.focus();
           usernameInput.select();
         }
 
         function closeUsernameEditor(resetInput = true) {
-          if (!usernameViewPanel || !usernameEditPanel || !usernameEditHeader)
-            return;
+          if (!usernameViewPanel || !usernameEditPanel || !usernameEditHeader) return;
           if (resetInput && usernameInput) {
             usernameInput.value = currentUsername;
             updateUsernameCounter();
@@ -989,35 +901,25 @@
           usernameEditHeader.classList.add("hidden");
           usernameEditPanel.classList.add("hidden");
           usernameViewPanel.classList.remove("hidden");
-          if (usernameEditTrigger) {
-            usernameEditTrigger.setAttribute("aria-expanded", "false");
-          }
+          if (usernameEditTrigger) usernameEditTrigger.setAttribute("aria-expanded", "false");
         }
 
         updateUsernameCounter();
         syncCommunityUsernameInput();
 
-        if (usernameEditTrigger) {
-          usernameEditTrigger.addEventListener("click", openUsernameEditor);
-        }
-
+        if (usernameEditTrigger) usernameEditTrigger.addEventListener("click", openUsernameEditor);
         if (usernameCancelBtn) {
           usernameCancelBtn.addEventListener("click", () => {
-            if (usernameStatusMsg) {
-              usernameStatusMsg.classList.add("hidden");
-            }
+            if (usernameStatusMsg) usernameStatusMsg.classList.add("hidden");
             closeUsernameEditor(true);
           });
         }
-
         if (usernameInput) {
           usernameInput.addEventListener("input", updateUsernameCounter);
           usernameInput.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
               e.preventDefault();
-              if (usernameStatusMsg) {
-                usernameStatusMsg.classList.add("hidden");
-              }
+              if (usernameStatusMsg) usernameStatusMsg.classList.add("hidden");
               closeUsernameEditor(true);
             }
           });
@@ -1027,37 +929,22 @@
           usernameForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             const candidate = usernameInput.value;
-
             if (!USERNAME_CONSTRAINTS.regex.test(candidate)) {
               if (usernameStatusMsg) {
-                usernameStatusMsg.classList.remove(
-                  "hidden",
-                  "bg-emerald-50",
-                  "text-emerald-700",
-                  "border",
-                  "border-emerald-200",
-                );
-                usernameStatusMsg.classList.add(
-                  "bg-red-50",
-                  "text-red-700",
-                  "border",
-                  "border-red-200",
-                );
+                usernameStatusMsg.classList.remove("hidden", "bg-emerald-50", "text-emerald-700", "border", "border-emerald-200");
+                usernameStatusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
                 usernameStatusMsg.textContent = USERNAME_CONSTRAINTS.message;
               }
               return;
             }
-
             if (candidate === currentUsername) {
               closeUsernameEditor(false);
               return;
             }
-
             if (usernameSaveBtn) {
               usernameSaveBtn.disabled = true;
               usernameSaveBtn.textContent = "儲存中...";
             }
-
             try {
               const res = await fetch("/api/users/profile/username", {
                 method: "PATCH",
@@ -1068,89 +955,37 @@
                 credentials: "same-origin",
                 body: JSON.stringify({ username: candidate }),
               });
-
               const data = await res.json().catch(() => ({}));
               if (!res.ok) {
-                const errText =
-                  data.username?.[0] ||
-                  data.error ||
-                  data.message ||
-                  USERNAME_CONSTRAINTS.message;
+                const errText = data.username?.[0] || data.error || data.message || USERNAME_CONSTRAINTS.message;
                 if (usernameStatusMsg) {
-                  usernameStatusMsg.classList.remove(
-                    "hidden",
-                    "bg-emerald-50",
-                    "text-emerald-700",
-                    "border",
-                    "border-emerald-200",
-                  );
-                  usernameStatusMsg.classList.add(
-                    "bg-red-50",
-                    "text-red-700",
-                    "border",
-                    "border-red-200",
-                  );
+                  usernameStatusMsg.classList.remove("hidden", "bg-emerald-50", "text-emerald-700", "border", "border-emerald-200");
+                  usernameStatusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
                   usernameStatusMsg.textContent = errText;
                 }
                 return;
               }
-
               currentUsername = data.username || candidate;
               usernameInput.value = currentUsername;
               updateUsernameCounter();
               syncCommunityUsernameInput();
 
-              const basicUsernameEl = document.getElementById(
-                "basic-info-username",
-              );
-              if (basicUsernameEl) {
-                basicUsernameEl.textContent = currentUsername;
-              }
-              if (avatarBadge) {
-                const firstChar =
-                  currentUsername.trim().charAt(0).toUpperCase() || "U";
-                avatarBadge.textContent = firstChar;
-              }
-              const navGreetingEl =
-                document.getElementById("nav-user-greeting");
-              if (navGreetingEl) {
-                navGreetingEl.textContent = `嗨, ${currentUsername}`;
-              }
+              const basicUsernameEl = document.getElementById("basic-info-username");
+              if (basicUsernameEl) basicUsernameEl.textContent = currentUsername;
+              if (avatarBadge) avatarBadge.textContent = currentUsername.trim().charAt(0).toUpperCase() || "U";
+              const navGreetingEl = document.getElementById("nav-user-greeting");
+              if (navGreetingEl) navGreetingEl.textContent = `嗨, ${currentUsername}`;
 
               closeUsernameEditor(false);
-
               if (usernameStatusMsg) {
-                usernameStatusMsg.classList.remove(
-                  "hidden",
-                  "bg-red-50",
-                  "text-red-700",
-                  "border",
-                  "border-red-200",
-                );
-                usernameStatusMsg.classList.add(
-                  "bg-emerald-50",
-                  "text-emerald-700",
-                  "border",
-                  "border-emerald-200",
-                );
-                usernameStatusMsg.textContent =
-                  data.message || "使用者名稱已更新。";
+                usernameStatusMsg.classList.remove("hidden", "bg-red-50", "text-red-700", "border", "border-red-200");
+                usernameStatusMsg.classList.add("bg-emerald-50", "text-emerald-700", "border", "border-emerald-200");
+                usernameStatusMsg.textContent = data.message || "使用者名稱已更新。";
               }
             } catch (err) {
               if (usernameStatusMsg) {
-                usernameStatusMsg.classList.remove(
-                  "hidden",
-                  "bg-emerald-50",
-                  "text-emerald-700",
-                  "border",
-                  "border-emerald-200",
-                );
-                usernameStatusMsg.classList.add(
-                  "bg-red-50",
-                  "text-red-700",
-                  "border",
-                  "border-red-200",
-                );
+                usernameStatusMsg.classList.remove("hidden", "bg-emerald-50", "text-emerald-700", "border", "border-emerald-200");
+                usernameStatusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
                 usernameStatusMsg.textContent = "網路連線異常，請稍後再試。";
               }
             } finally {
@@ -1186,29 +1021,17 @@
               tabArticle.className = ACTIVE_TAB_CLASS;
             }
           }
-
-          if (communityNameField) {
-            communityNameField.classList.toggle("hidden", !isCommunity);
-          }
-
+          if (communityNameField) communityNameField.classList.toggle("hidden", !isCommunity);
           periodButtons.forEach((btn) => {
             const p = Number(btn.dataset.period);
-            if (p === selectedPeriod) {
-              btn.className =
-                "period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap";
-            } else {
-              btn.className =
-                "period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap";
-            }
+            btn.className =
+              p === selectedPeriod
+                ? "period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap"
+                : "period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap";
           });
-
           const plan = getCurrentPlan();
-          if (highlightPeriod) {
-            highlightPeriod.textContent = `${plan.planLabel} · ${plan.periodLabel}`;
-          }
-          if (highlightAmount) {
-            highlightAmount.textContent = `NT$ ${plan.text}`;
-          }
+          if (highlightPeriod) highlightPeriod.textContent = `${plan.planLabel} · ${plan.periodLabel}`;
+          if (highlightAmount) highlightAmount.textContent = `NT$ ${plan.text}`;
           if (transferInstruction) {
             transferInstruction.textContent = `請使用您的常用帳戶轉帳 NT$ ${plan.text} 元後，於下方填寫轉帳資料與發票資訊。`;
           }
@@ -1229,9 +1052,7 @@
         periodButtons.forEach((btn) => {
           btn.addEventListener("click", () => {
             const periodVal = Number(btn.dataset.period);
-            selectedPeriod = PAYLOAD_CONSTRAINTS.validPeriods.includes(periodVal)
-              ? periodVal
-              : 1;
+            selectedPeriod = PAYLOAD_CONSTRAINTS.validPeriods.includes(periodVal) ? periodVal : 1;
             syncSelectionUI();
           });
         });
@@ -1256,33 +1077,19 @@
         }
 
         function validateReceiptFile(file) {
-          if (!file) {
-            return "請先選擇並上傳轉帳截圖（限 JPG / PNG）。";
-          }
+          if (!file) return "請先選擇並上傳轉帳截圖（限 JPG / PNG）。";
           const lowerName = (file.name || "").toLowerCase();
-          const hasValidExt = ALLOWED_RECEIPT_EXTS.some((ext) =>
-            lowerName.endsWith(ext),
-          );
-          const hasValidType = ALLOWED_RECEIPT_TYPES.includes(
-            (file.type || "").toLowerCase(),
-          );
-
-          if (!hasValidExt || !hasValidType) {
-            return "僅支援 JPG 或 PNG 格式的圖片。";
-          }
-          if (file.size > MAX_RECEIPT_SIZE) {
-            return "圖片大小不得超過 5MB。";
-          }
+          const hasValidExt = ALLOWED_RECEIPT_EXTS.some((ext) => lowerName.endsWith(ext));
+          const hasValidType = ALLOWED_RECEIPT_TYPES.includes((file.type || "").toLowerCase());
+          if (!hasValidExt || !hasValidType) return "僅支援 JPG 或 PNG 格式的圖片。";
+          if (file.size > MAX_RECEIPT_SIZE) return "圖片大小不得超過 5MB。";
           return null;
         }
 
         if (receiptInput) {
           receiptInput.addEventListener("change", () => {
             const file = receiptInput.files && receiptInput.files[0];
-            if (!file) {
-              resetReceiptInput();
-              return;
-            }
+            if (!file) return resetReceiptInput();
             const errMsg = validateReceiptFile(file);
             if (errMsg) {
               resetReceiptInput();
@@ -1290,10 +1097,7 @@
               receiptHint.className = "text-xs text-red-600 font-medium";
               return;
             }
-
-            if (previewObjectUrl) {
-              URL.revokeObjectURL(previewObjectUrl);
-            }
+            if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
             uploadedReceiptUrl = null;
             uploadedReceiptSignature = null;
             previewObjectUrl = URL.createObjectURL(file);
@@ -1305,9 +1109,7 @@
           });
         }
 
-        if (clearReceiptBtn) {
-          clearReceiptBtn.addEventListener("click", resetReceiptInput);
-        }
+        if (clearReceiptBtn) clearReceiptBtn.addEventListener("click", resetReceiptInput);
 
         if (invoiceTypeSelect) {
           invoiceTypeSelect.addEventListener("change", (e) => {
@@ -1322,22 +1124,17 @@
         }
 
         try {
-          const res = await fetch("/api/users/invoice-profile", {
-            credentials: "same-origin",
-          });
+          const res = await fetch("/api/users/invoice-profile", { credentials: "same-origin" });
           if (res.ok && invoiceTypeSelect) {
             const profile = await res.json();
             if (profile.invoice_type) {
               invoiceTypeSelect.value = profile.invoice_type;
               invoiceTypeSelect.dispatchEvent(new Event("change"));
               if (profile.invoice_type === 3) {
-                document.getElementById("invoice_company_name").value =
-                  profile.company_name || "";
-                document.getElementById("invoice_tax_id").value =
-                  profile.tax_id || "";
+                document.getElementById("invoice_company_name").value = profile.company_name || "";
+                document.getElementById("invoice_tax_id").value = profile.tax_id || "";
               } else {
-                document.getElementById("invoice_mobile_barcode").value =
-                  profile.mobile_barcode || "";
+                document.getElementById("invoice_mobile_barcode").value = profile.mobile_barcode || "";
               }
             }
           }
@@ -1351,58 +1148,31 @@
             e.preventDefault();
             const submitBtn = document.getElementById("submit-btn");
             const statusMsg = document.getElementById("status-message");
-
             const plan = getCurrentPlan();
-            if (isCommunity) {
-              syncCommunityUsernameInput();
-            }
-            const communityName =
-              isCommunity && communityNameInput ? communityNameInput.value : "";
+            if (isCommunity) syncCommunityUsernameInput();
+            const communityName = isCommunity && communityNameInput ? communityNameInput.value : "";
 
             const payload = {
-              customer_fullname: document
-                .getElementById("customer_fullname")
-                .value.trim(),
+              customer_fullname: document.getElementById("customer_fullname").value.trim(),
               customer_community_name: communityName,
               subscription_period: selectedPeriod,
               is_community: isCommunity,
-              account_last_5: document
-                .getElementById("account_last_5")
-                .value.trim(),
+              account_last_5: document.getElementById("account_last_5").value.trim(),
               amount: plan.amount,
               invoice_type: Number(invoiceTypeSelect.value),
-              invoice_mobile_barcode: document
-                .getElementById("invoice_mobile_barcode")
-                .value.trim()
-                .toUpperCase(),
-              invoice_company_name: document
-                .getElementById("invoice_company_name")
-                .value.trim(),
-              invoice_tax_id: document
-                .getElementById("invoice_tax_id")
-                .value.trim(),
-              remember_invoice:
-                document.getElementById("remember_invoice").checked,
+              invoice_mobile_barcode: document.getElementById("invoice_mobile_barcode").value.trim().toUpperCase(),
+              invoice_company_name: document.getElementById("invoice_company_name").value.trim(),
+              invoice_tax_id: document.getElementById("invoice_tax_id").value.trim(),
+              remember_invoice: document.getElementById("remember_invoice").checked,
             };
 
             const payloadError = validatePayload(payload);
-            const receiptFile =
-              receiptInput && receiptInput.files ? receiptInput.files[0] : null;
+            const receiptFile = receiptInput && receiptInput.files ? receiptInput.files[0] : null;
             const fileError = validateReceiptFile(receiptFile);
 
             if (payloadError || fileError) {
-              statusMsg.classList.remove(
-                "hidden",
-                "bg-green-50",
-                "text-green-700",
-                "border-green-200",
-              );
-              statusMsg.classList.add(
-                "bg-red-50",
-                "text-red-700",
-                "border",
-                "border-red-200",
-              );
+              statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
+              statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
               statusMsg.textContent = payloadError || fileError;
               return;
             }
@@ -1420,40 +1190,19 @@
               try {
                 const formData = new FormData();
                 formData.append("file", receiptFile);
-
-                const uploadRes = await fetch(
-                  "/api/users/upload_transfer_record",
-                  {
-                    method: "POST",
-                    headers: {
-                      "X-CSRFToken": getCookie("csrftoken"),
-                    },
-                    credentials: "same-origin",
-                    body: formData,
-                  },
-                );
-
+                const uploadRes = await fetch("/api/users/upload_transfer_record", {
+                  method: "POST",
+                  headers: { "X-CSRFToken": getCookie("csrftoken") },
+                  credentials: "same-origin",
+                  body: formData,
+                });
                 const uploadData = await uploadRes.json().catch(() => ({}));
                 if (!uploadRes.ok) {
                   submitBtn.disabled = false;
                   submitBtn.textContent = "我已轉帳，送出審核申請";
-                  statusMsg.classList.remove(
-                    "hidden",
-                    "bg-green-50",
-                    "text-green-700",
-                    "border-green-200",
-                  );
-                  statusMsg.classList.add(
-                    "bg-red-50",
-                    "text-red-700",
-                    "border",
-                    "border-red-200",
-                  );
-                  statusMsg.textContent =
-                    uploadData.detail ||
-                    uploadData.error ||
-                    uploadData.message ||
-                    "轉帳截圖上傳失敗，請稍後再試。";
+                  statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
+                  statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
+                  statusMsg.textContent = uploadData.detail || uploadData.error || uploadData.message || "轉帳截圖上傳失敗，請稍後再試。";
                   return;
                 }
                 receiptImageUrl = uploadData.image_url || null;
@@ -1462,20 +1211,9 @@
               } catch (err) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "我已轉帳，送出審核申請";
-                statusMsg.classList.remove(
-                  "hidden",
-                  "bg-green-50",
-                  "text-green-700",
-                  "border-green-200",
-                );
-                statusMsg.classList.add(
-                  "bg-red-50",
-                  "text-red-700",
-                  "border",
-                  "border-red-200",
-                );
-                statusMsg.textContent =
-                  "上傳轉帳截圖時發生網路異常，請稍後再試。";
+                statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
+                statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
+                statusMsg.textContent = "上傳轉帳截圖時發生網路異常，請稍後再試。";
                 return;
               }
             }
@@ -1493,61 +1231,25 @@
                 credentials: "same-origin",
                 body: JSON.stringify(payload),
               });
-
               const data = await response.json();
 
               if (response.ok) {
-                if (data.community_seq !== undefined && data.community_seq !== null) {
-                  currentCommunitySeq = String(data.community_seq);
-                  syncCommunityUsernameInput();
-                }
-                const serverMessage =
-                  data.message ||
-                  "已經通知管理員！管理員確認款項並開立發票後將會為您開通權限。";
-                enterPendingReviewUI(
-                  serverMessage,
-                  data.community_code,
-                  data.community_seq,
-                );
+                window.location.reload();
               } else {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "我已轉帳，送出審核申請";
-                statusMsg.classList.remove(
-                  "hidden",
-                  "bg-green-50",
-                  "text-green-700",
-                  "border-green-200",
-                );
-                statusMsg.classList.add(
-                  "bg-red-50",
-                  "text-red-700",
-                  "border",
-                  "border-red-200",
-                );
+                statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
+                statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
                 const firstError = Array.isArray(Object.values(data)[0])
                   ? Object.values(data)[0][0]
                   : Object.values(data)[0];
-                statusMsg.textContent =
-                  data.message ||
-                  data.error ||
-                  firstError ||
-                  "送出失敗，請檢查輸入格式。";
+                statusMsg.textContent = data.message || data.error || firstError || "送出失敗，請檢查輸入格式。";
               }
             } catch (error) {
               submitBtn.disabled = false;
               submitBtn.textContent = "我已轉帳，送出審核申請";
-              statusMsg.classList.remove(
-                "hidden",
-                "bg-green-50",
-                "text-green-700",
-                "border-green-200",
-              );
-              statusMsg.classList.add(
-                "bg-red-50",
-                "text-red-700",
-                "border",
-                "border-red-200",
-              );
+              statusMsg.classList.remove("hidden", "bg-green-50", "text-green-700", "border-green-200");
+              statusMsg.classList.add("bg-red-50", "text-red-700", "border", "border-red-200");
               statusMsg.textContent = "網路連線異常，請稍後再試。";
             }
           });

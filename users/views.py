@@ -56,11 +56,21 @@ class UserProfileView(ExternalLoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        user = self.request.user
 
         pending_payment = (
             SubscriptionPayment.objects.filter(
-                user=self.request.user,
+                user=user,
                 status=SubscriptionPayment.Status.PENDING,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+        latest_completed_payment = (
+            SubscriptionPayment.objects.filter(
+                user=user,
+                status=SubscriptionPayment.Status.COMPLETED,
             )
             .order_by("-created_at")
             .first()
@@ -68,10 +78,13 @@ class UserProfileView(ExternalLoginRequiredMixin, TemplateView):
 
         context["has_pending_payment"] = pending_payment is not None
         context["pending_payment"] = pending_payment
+        context["latest_completed_payment"] = latest_completed_payment
+        context["subscription_end_date"] = user.subscription_end_date
+
         if pending_payment is not None:
             context["pending_message"] = (
                 "訂閱申請審核中，請持您的專屬號碼私訊 IG 粉專，並等候管理員確認款項與開立發票。"
-                if self.request.user.community_code or pending_payment.is_community
+                if user.community_code or pending_payment.is_community
                 else "訂閱申請審核中，請等候管理員確認款項與開立發票，完成後將為您開通權限。"
             )
 
