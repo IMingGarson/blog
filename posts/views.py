@@ -475,6 +475,11 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
             pending_payment = user.subscription_payments.filter(
                 status=SubscriptionPayment.Status.PENDING
             ).first()
+            if not pending_payment:
+                return Response(
+                    {"error": "該使用者沒有訂閱紀錄"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             last_seq = (
                 User.objects.select_for_update().aggregate(
                     max_seq=Max("community_seq")
@@ -482,34 +487,33 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
                 or 0
             )
 
-            if pending_payment:
-                period = pending_payment.subscription_period
-                add_days = SUB_PERIOD_MAP.get(period, 1) + 1
-                base_time = (
-                    user.subscription_end_date
-                    if user.subscription_end_date and user.subscription_end_date > now
-                    else now
-                )
-                user.is_subscriber = True
-                user.community_seq = (
-                    last_seq + 1
-                    if pending_payment.is_community and user.community_code
-                    else None
-                )
-                user.subscription_end_date = base_time + timedelta(days=add_days)
-                user.save(
-                    update_fields=[
-                        "is_subscriber",
-                        "subscription_end_date",
-                        "community_seq",
-                    ]
-                )
+            period = pending_payment.subscription_period
+            add_days = SUB_PERIOD_MAP.get(period, 1) + 1
+            base_time = (
+                user.subscription_end_date
+                if user.subscription_end_date and user.subscription_end_date > now
+                else now
+            )
+            user.is_subscriber = True
+            user.community_seq = (
+                last_seq + 1
+                if pending_payment.is_community and user.community_code
+                else None
+            )
+            user.subscription_end_date = base_time + timedelta(days=add_days)
+            user.save(
+                update_fields=[
+                    "is_subscriber",
+                    "subscription_end_date",
+                    "community_seq",
+                ]
+            )
 
-                pending_payment.status = SubscriptionPayment.Status.COMPLETED
-                invoice_number = request.data.get("invoice_number", None)
-                if invoice_number:
-                    pending_payment.invoice_number = invoice_number
-                pending_payment.save(update_fields=["status", "invoice_number"])
+            pending_payment.status = SubscriptionPayment.Status.COMPLETED
+            invoice_number = request.data.get("invoice_number", None)
+            if invoice_number:
+                pending_payment.invoice_number = invoice_number
+            pending_payment.save(update_fields=["status", "invoice_number"])
 
             # Send notification email to user
             end_date_str = (
@@ -548,8 +552,8 @@ class AdminUserActionAPIView(AdminRequiredMixin, APIView):
                     recipient_list=[user.email],
                     fail_silently=False,
                 )
-            except Exception:
-                pass
+            except Exception as e:
+                return Response({"message": str(e)}, status=status.HTTP_200_OK)
 
             return Response({"message": "開通權限成功"}, status=status.HTTP_200_OK)
 
