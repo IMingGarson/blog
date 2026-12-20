@@ -17,6 +17,7 @@ from .serializers import (
     VerifyPasswordResetOTPSerializer,
     RequestPasswordResetOTPSerializer,
     ProfileUsernameUpdateSerializer,
+    ProfileBillingUpdateSerializer,
 )
 from users.services import (
     send_sns_otp_sms,
@@ -720,17 +721,70 @@ class ExternalLogoutAPIView(APIView):
 
 
 class InvoiceProfileAPIView(APIView):
-    """取得使用者預設發票設定 (供前端結帳頁自動帶入)"""
+    """取得使用者預設發票與帳單設定 (供前端結帳頁自動帶入)"""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        profile = getattr(request.user, "invoice_profile", None)
+        user = request.user
+        profile = getattr(user, "invoice_profile", None)
         if profile:
-            serializer = UserInvoiceProfileSerializer(profile)
-            return Response(serializer.data, status=status.HTTP_200_OK)
+            data = dict(UserInvoiceProfileSerializer(profile).data)
+            data["address"] = user.address or ""
+            if not data.get("buyer_name"):
+                data["buyer_name"] = user.invoice_buyer_name or user.username or ""
+            return Response(data, status=status.HTTP_200_OK)
 
-        return Response({}, status=status.HTTP_200_OK)
+        return Response(
+            {
+                "address": user.address or "",
+                "buyer_name": user.invoice_buyer_name or user.username or "",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class ProfileBillingAPIView(APIView):
+    """更新使用者的地址與發票抬頭"""
+
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def patch(self, request):
+        serializer = ProfileBillingUpdateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        update_fields = []
+
+        if "address" in serializer.validated_data:
+            user.address = serializer.validated_data["address"]
+            update_fields.append("address")
+
+        if "invoice_buyer_name" in serializer.validated_data:
+            user.invoice_buyer_name = serializer.validated_data["invoice_buyer_name"]
+            update_fields.append("invoice_buyer_name")
+
+        if update_fields:
+            user.save(update_fields=update_fields)
+
+            profile = getattr(user, "invoice_profile", None)
+            if profile and "invoice_buyer_name" in serializer.validated_data:
+                profile.buyer_name = user.invoice_buyer_name
+                profile.save(update_fields=["buyer_name"])
+
+        return Response(
+            {
+                "message": "地址與發票抬頭已更新。",
+                "address": user.address or "",
+                "invoice_buyer_name": user.invoice_buyer_name or "",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request):
+        return self.patch(request)
 
 
 class SubscriptionPaymentAPIView(APIView):

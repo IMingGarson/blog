@@ -209,6 +209,9 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
         return cleaned
 
     def validate(self, data):
+        if "invoice_buyer_name" in data:
+            data["invoice_buyer_name"] = (data.get("invoice_buyer_name") or "").strip()
+
         is_community = bool(data.get("is_community", False))
         period = data.get("subscription_period", SubscriptionPeriod.MONTHLY)
         amount = data.get("amount")
@@ -249,12 +252,22 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
         payment = super().create(validated_data)
         user = payment.user
 
+        user_update_fields = []
+        if (
+            payment.invoice_buyer_name
+            and payment.invoice_buyer_name != user.invoice_buyer_name
+        ):
+            user.invoice_buyer_name = payment.invoice_buyer_name
+            user_update_fields.append("invoice_buyer_name")
+
         if remember_invoice:
             UserInvoiceProfile.objects.update_or_create(
                 user=user,
                 defaults={
                     "invoice_type": payment.invoice_type,
-                    "buyer_name": payment.invoice_buyer_name,
+                    "buyer_name": payment.invoice_buyer_name
+                    or user.invoice_buyer_name
+                    or user.username,
                     "mobile_barcode": payment.invoice_mobile_barcode,
                     "company_name": payment.invoice_company_name,
                     "tax_id": payment.invoice_tax_id,
@@ -267,7 +280,10 @@ class SubscriptionPaymentSerializer(serializers.ModelSerializer):
                 code = generate_community_promo_code()
             user.community_code = code
             user.community_name = customer_community_name
-            user.save(update_fields=["community_code", "community_name"])
+            user_update_fields.extend(["community_code", "community_name"])
+
+        if user_update_fields:
+            user.save(update_fields=list(dict.fromkeys(user_update_fields)))
 
         return payment
 
@@ -320,3 +336,21 @@ class ProfileUsernameUpdateSerializer(serializers.Serializer):
                 "使用者名稱限 1～15 個字元，可含半形空白與特殊符號，不可使用全形字元或 Emoji。"
             )
         return value
+
+
+class ProfileBillingUpdateSerializer(serializers.Serializer):
+    """更新使用者地址與發票抬頭"""
+
+    address = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    invoice_buyer_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=100
+    )
+
+    def validate_address(self, value):
+        return (value or "").strip()
+
+    def validate_invoice_buyer_name(self, value):
+        cleaned = (value or "").strip()
+        if len(cleaned) > 100:
+            raise serializers.ValidationError("發票抬頭不可超過 100 個字元。")
+        return cleaned

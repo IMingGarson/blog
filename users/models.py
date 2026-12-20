@@ -15,6 +15,8 @@ class User(AbstractUser):
     )
     email = models.EmailField("email address", unique=True)
     phone_number = models.CharField(max_length=15, unique=True, null=True, blank=True)
+    address = models.CharField(max_length=255, blank=True, default="")
+    invoice_buyer_name = models.CharField(max_length=100, blank=True, default="")
 
     is_email_verified = models.BooleanField(default=False)
     is_phone_verified = models.BooleanField(default=False)
