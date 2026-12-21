@@ -373,11 +373,11 @@
                 <div class="text-sm sm:text-base font-bold text-[#1D1D1F] mt-0.5">
                   {% if latest_completed_payment %}
                     {% if latest_completed_payment.subscription_period == 1 %}
-                      一個月
+                      30天
                     {% elif latest_completed_payment.subscription_period == 3 %}
-                      三個月
+                      90天
                     {% elif latest_completed_payment.subscription_period == 2 %}
-                      一年
+                      365天
                     {% else %}
                       {{ latest_completed_payment.get_subscription_period_display }}
                     {% endif %}
@@ -473,27 +473,40 @@
                 class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2"
                 >選擇訂閱期間</span
               >
+              <div
+                id="community-promo-banner"
+                class="hidden mb-4 sm:mb-5 p-3.5 sm:p-4 flex flex-cols rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-300/90 flex items-start gap-2.5"
+              >
+                <span
+                  class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white shrink-0 mt-0.5 my-auto mx-0"
+                >
+                  優惠預告
+               </span>
+                <span class="text-xs sm:text-sm font-bold text-amber-950 leading-relaxed my-auto mx-0">
+                  2027/1/1 前訂閱社群者可享用優惠價訂閱
+                </span>
+              </div>
               <div class="grid grid-cols-3 gap-2 sm:gap-3">
                 <button
                   type="button"
                   data-period="1"
                   class="period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border-2 border-black bg-white text-gray-900 font-semibold text-sm transition-all cursor-pointer whitespace-nowrap"
                 >
-                  一個月
+                  30天
                 </button>
                 <button
                   type="button"
                   data-period="3"
                   class="period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap"
                 >
-                  三個月
+                  90天
                 </button>
                 <button
                   type="button"
                   data-period="2"
                   class="period-btn min-h-[44px] py-2.5 px-2 sm:px-4 rounded-xl border border-gray-300 bg-white text-gray-600 font-semibold text-sm hover:border-gray-400 transition-all cursor-pointer whitespace-nowrap"
                 >
-                  一年
+                  365天
                 </button>
               </div>
             </div>
@@ -501,6 +514,7 @@
             <div
               class="mb-5 sm:mb-6 p-4 sm:p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4"
             >
+
               <div class="min-w-0">
                 <span
                   class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-200/90 text-amber-950 mb-1.5"
@@ -511,7 +525,7 @@
                   id="highlight-period"
                   class="text-base sm:text-lg font-extrabold text-gray-900"
                 >
-                  訂閱社群 · 一個月
+                  訂閱社群 · 30天
                 </div>
               </div>
 
@@ -519,12 +533,20 @@
                 class="flex items-center justify-between sm:justify-end gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-amber-200/80 border border-amber-400/70 shadow-2xs shrink-0"
               >
                 <span class="text-xs font-bold text-amber-950">方案金額</span>
-                <span
-                  id="highlight-amount"
-                  class="text-lg sm:text-2xl font-black text-amber-950 tracking-tight whitespace-nowrap underline decoration-amber-500/80 decoration-2 underline-offset-4"
-                >
-                  NT$ 1,199
-                </span>
+                <div class="flex items-baseline gap-2">
+                  <span
+                    id="highlight-original-amount"
+                    class="hidden text-xs sm:text-sm font-semibold text-amber-900/60 line-through whitespace-nowrap tabular-nums"
+                  >
+                    NT$ 1,199
+                  </span>
+                  <span
+                    id="highlight-amount"
+                    class="text-lg sm:text-2xl font-black text-amber-950 tracking-tight whitespace-nowrap underline decoration-amber-500/80 decoration-2 underline-offset-4 tabular-nums"
+                  >
+                    NT$ 1,199
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -540,7 +562,7 @@
                 id="transfer-instruction"
                 class="text-gray-500 text-xs pt-1 leading-relaxed"
               >
-                請使用您的常用帳戶轉帳 NT$ 1,199
+                請使用您的帳戶轉帳 NT$ 1,199
                 元後，於下方填寫轉帳資料與發票資訊。
               </p>
             </div>
@@ -841,18 +863,61 @@
       let currentAddress = "{{ user.address|default:''|escapejs }}";
       let currentBuyerName = "{{ user.invoice_buyer_name|default:user.username|escapejs }}";
 
+      // 台北時區 2027/1/1 00:00:00 之前顯示社群訂閱優惠
+      const COMMUNITY_PROMO_DEADLINE = new Date("2027-01-01T00:00:00+08:00");
+
+      function isCommunityPromoActive() {
+        return Date.now() < COMMUNITY_PROMO_DEADLINE.getTime();
+      }
+
       const PRICE_TABLE = {
         community: {
-          1: { amount: 1199, text: "1,199", periodLabel: "一個月", planLabel: "訂閱社群" },
-          3: { amount: 3597, text: "3,597", periodLabel: "三個月", planLabel: "訂閱社群" },
-          2: { amount: 13999, text: "13,999", periodLabel: "一年", planLabel: "訂閱社群" },
+          1: {
+            amount: 1199,
+            text: "1,199",
+            promoAmount: 1000,
+            promoText: "1,000",
+            periodLabel: "30天",
+            planLabel: "訂閱社群",
+          },
+          3: {
+            amount: 3597,
+            text: "3,597",
+            promoAmount: 3000,
+            promoText: "3,000",
+            periodLabel: "90天",
+            planLabel: "訂閱社群",
+          },
+          2: {
+            amount: 13999,
+            text: "13,999",
+            promoAmount: 12000,
+            promoText: "12,000",
+            periodLabel: "365天",
+            planLabel: "訂閱社群",
+          },
         },
         article: {
-          1: { amount: 299, text: "299", periodLabel: "一個月", planLabel: "訂閱文章" },
-          3: { amount: 897, text: "897", periodLabel: "三個月", planLabel: "訂閱文章" },
-          2: { amount: 3299, text: "3,299", periodLabel: "一年", planLabel: "訂閱文章" },
+          1: { amount: 299, text: "299", periodLabel: "30天", planLabel: "訂閱文章" },
+          3: { amount: 897, text: "897", periodLabel: "90天", planLabel: "訂閱文章" },
+          2: { amount: 3299, text: "3,299", periodLabel: "365天", planLabel: "訂閱文章" },
         },
       };
+
+      function getResolvedPlan(tierKey, periodVal) {
+        const base = PRICE_TABLE[tierKey]?.[periodVal];
+        if (!base) return null;
+        const promoApplied =
+          tierKey === "community" &&
+          isCommunityPromoActive() &&
+          typeof base.promoAmount === "number";
+        return {
+          ...base,
+          promoApplied,
+          finalAmount: promoApplied ? base.promoAmount : base.amount,
+          finalText: promoApplied ? base.promoText : base.text,
+        };
+      }
 
       const USERNAME_CONSTRAINTS = {
         regex:
@@ -894,11 +959,11 @@
 
       function escapeText(val) {
         const map = {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
+          "&": "&",
+          "<": "<",
+          ">": ">",
+          '"': "\"",
+          "'": "'",
         };
         return String(val == null ? "" : val).replace(/[&<>"']/g, (ch) => map[ch]);
       }
@@ -917,13 +982,13 @@
           }
         }
         if (!PAYLOAD_CONSTRAINTS.validPeriods.includes(payload.subscription_period)) {
-          return "訂閱週期僅支援一個月、三個月或一年。";
+          return "訂閱週期僅支援30天、90天或365天。";
         }
         if (!PAYLOAD_CONSTRAINTS.accountLast5Regex.test(payload.account_last_5)) {
           return "請輸入正確的帳號後五碼（5 位數字）。";
         }
         const tierKey = payload.is_community ? "community" : "article";
-        const expectedAmount = PRICE_TABLE[tierKey][payload.subscription_period]?.amount;
+        const expectedAmount = getResolvedPlan(tierKey, payload.subscription_period)?.finalAmount;
         if (typeof payload.amount !== "number" || payload.amount !== expectedAmount) {
           return "訂閱金額與選定方案不符。";
         }
@@ -980,10 +1045,12 @@
 
         const tabCommunity = document.getElementById("tab-community");
         const tabArticle = document.getElementById("tab-article");
+        const communityPromoBanner = document.getElementById("community-promo-banner");
         const communityNameField = document.getElementById("community-name-field");
         const communityNameInput = document.getElementById("customer_community_name");
         const periodButtons = document.querySelectorAll(".period-btn");
         const highlightPeriod = document.getElementById("highlight-period");
+        const highlightOriginalAmount = document.getElementById("highlight-original-amount");
         const highlightAmount = document.getElementById("highlight-amount");
         const transferInstruction = document.getElementById("transfer-instruction");
 
@@ -1364,10 +1431,12 @@
 
         function getCurrentPlan() {
           const tier = isCommunity ? "community" : "article";
-          return PRICE_TABLE[tier][selectedPeriod];
+          return getResolvedPlan(tier, selectedPeriod);
         }
 
         function syncSelectionUI() {
+          const promoActive = isCommunity && isCommunityPromoActive();
+
           if (tabCommunity && tabArticle) {
             if (isCommunity) {
               tabCommunity.setAttribute("aria-selected", "true");
@@ -1381,6 +1450,9 @@
               tabArticle.className = ACTIVE_TAB_CLASS;
             }
           }
+          if (communityPromoBanner) {
+            communityPromoBanner.classList.toggle("hidden", !promoActive);
+          }
           if (communityNameField) communityNameField.classList.toggle("hidden", !isCommunity);
           periodButtons.forEach((btn) => {
             const p = Number(btn.dataset.period);
@@ -1391,9 +1463,13 @@
           });
           const plan = getCurrentPlan();
           if (highlightPeriod) highlightPeriod.textContent = `${plan.planLabel} · ${plan.periodLabel}`;
-          if (highlightAmount) highlightAmount.textContent = `NT$ ${plan.text}`;
+          if (highlightOriginalAmount) {
+            highlightOriginalAmount.textContent = `NT$ ${plan.text}`;
+            highlightOriginalAmount.classList.toggle("hidden", !plan.promoApplied);
+          }
+          if (highlightAmount) highlightAmount.textContent = `NT$ ${plan.finalText}`;
           if (transferInstruction) {
-            transferInstruction.textContent = `請使用您的常用帳戶轉帳 NT$ ${plan.text} 元後，於下方填寫轉帳資料與發票資訊。`;
+            transferInstruction.textContent = `請使用您的帳戶轉帳 NT$ ${plan.finalText} 元後，於下方填寫轉帳資料與發票資訊。`;
           }
         }
 
@@ -1530,7 +1606,7 @@
               subscription_period: selectedPeriod,
               is_community: isCommunity,
               account_last_5: document.getElementById("account_last_5").value.trim(),
-              amount: plan.amount,
+              amount: plan.finalAmount,
               invoice_type: Number(invoiceTypeSelect.value),
               invoice_buyer_name: buyerNameVal,
               invoice_mobile_barcode: document.getElementById("invoice_mobile_barcode").value.trim().toUpperCase(),

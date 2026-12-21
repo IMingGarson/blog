@@ -1,7 +1,13 @@
 from django.db import transaction
 from rest_framework import viewsets, permissions
 from posts.models import Post, S3URL
-from users.models import User, SubscriptionPayment, SubscriptionPeriod, TransferReceipt
+from users.models import (
+    User,
+    SubscriptionPayment,
+    SubscriptionPeriod,
+    TransferReceipt,
+    InvoiceType,
+)
 from .serializers import PostSerializer
 from rest_framework import status
 from django.db.models import (
@@ -1114,3 +1120,210 @@ class InternalAdminSetUserPasswordAPIView(AdminRequiredMixin, APIView):
             {"message": f"已成功更新「{target_user.email}」的密碼。"},
             status=status.HTTP_200_OK,
         )
+
+
+class InternalPurchaseHistoryView(AdminRequiredMixin, TemplateView):
+    """B端後台：會員購買紀錄管理頁（依 User 分組，資料由 API 載入）"""
+
+    template_name = "internal/purchase_history.html"
+
+
+class InternalPurchaseHistoryAPIView(AdminRequiredMixin, APIView):
+    """B端後台：取得有 SubscriptionPayment 的會員分組購買紀錄"""
+
+    permission_classes = [InternalAPICRUDPermission]
+
+    def get(self, request):
+        q = (request.GET.get("q") or "").strip()
+        invoice_filter = (request.GET.get("invoice_sent") or "all").strip().lower()
+
+        try:
+            page = max(1, int(request.GET.get("page") or 1))
+        except ValueError:
+            page = 1
+
+        try:
+            page_size = int(request.GET.get("page_size") or 15)
+            if page_size < 1 or page_size > 100:
+                page_size = 15
+        except ValueError:
+            page_size = 15
+
+        plan_filter = (request.GET.get("plan") or "all").strip().lower()
+        if plan_filter not in ("all", "community", "article"):
+            plan_filter = "all"
+
+        payment_qs = SubscriptionPayment.objects.filter(
+            status=SubscriptionPayment.Status.COMPLETED
+        ).order_by("-created_at")
+
+        if plan_filter == "community":
+            payment_qs = payment_qs.filter(is_community=True)
+        elif plan_filter == "article":
+            payment_qs = payment_qs.filter(is_community=False)
+
+        if invoice_filter == "0":
+            payment_qs = payment_qs.filter(is_invoice_sent=False)
+        elif invoice_filter == "1":
+            payment_qs = payment_qs.filter(is_invoice_sent=True)
+
+        users_qs = User.objects.filter(
+            is_superuser=False,
+            subscription_payments__status=SubscriptionPayment.Status.COMPLETED,
+        )
+
+        if plan_filter == "community":
+            users_qs = users_qs.filter(subscription_payments__is_community=True)
+        elif plan_filter == "article":
+            users_qs = users_qs.filter(subscription_payments__is_community=False)
+
+        if invoice_filter == "0":
+            users_qs = users_qs.filter(subscription_payments__is_invoice_sent=False)
+        elif invoice_filter == "1":
+            users_qs = users_qs.filter(subscription_payments__is_invoice_sent=True)
+
+        if q:
+            users_qs = users_qs.filter(
+                Q(email__icontains=q)
+                | Q(username__icontains=q)
+                | Q(phone_number__icontains=q)
+                | Q(subscription_payments__customer_fullname__icontains=q)
+                | Q(subscription_payments__invoice_number__icontains=q)
+                | Q(subscription_payments__invoice_company_name__icontains=q)
+                | Q(subscription_payments__invoice_tax_id__icontains=q)
+            )
+
+        users_qs = (
+            users_qs.select_related("invoice_profile")
+            .prefetch_related(
+                Prefetch(
+                    "subscription_payments",
+                    queryset=payment_qs,
+                    to_attr="prefetched_payments",
+                )
+            )
+            .distinct()
+            .order_by("-id")
+        )
+
+        paginator = Paginator(users_qs, page_size)
+        page_obj = paginator.get_page(page)
+
+        period_map = dict(SubscriptionPeriod.choices)
+        invoice_type_map = dict(InvoiceType.choices)
+        status_map = dict(SubscriptionPayment.Status.choices)
+
+        groups = []
+        for u in page_obj.object_list:
+            payments = getattr(u, "prefetched_payments", [])
+            if not payments:
+                continue
+
+            profile = getattr(u, "invoice_profile", None)
+            total_amount = sum(int(p.amount or 0) for p in payments)
+            unsent_count = sum(1 for p in payments if not p.is_invoice_sent)
+
+            payment_items = []
+            for p in payments:
+                payment_items.append(
+                    {
+                        "id": p.id,
+                        "customer_fullname": p.customer_fullname,
+                        "subscription_period": p.subscription_period,
+                        "subscription_period_label": period_map.get(
+                            p.subscription_period, "-"
+                        ),
+                        "account_last_5": p.account_last_5,
+                        "amount": str(int(p.amount or 0)),
+                        "status": p.status,
+                        "status_label": status_map.get(p.status, p.status),
+                        "is_community": p.is_community,
+                        "invoice_type": p.invoice_type,
+                        "invoice_type_label": invoice_type_map.get(p.invoice_type, "-"),
+                        "invoice_buyer_name": p.invoice_company_name
+                        if p.invoice_type == 3
+                        else p.customer_fullname,
+                        "invoice_mobile_barcode": p.invoice_mobile_barcode or "",
+                        "invoice_company_name": p.invoice_company_name or "",
+                        "invoice_tax_id": p.invoice_tax_id or "",
+                        "invoice_number": p.invoice_number or "",
+                        "is_invoice_sent": bool(p.is_invoice_sent),
+                        "created_at": timezone.localtime(p.created_at).strftime(
+                            "%Y/%m/%d %H:%M"
+                        )
+                        if p.created_at
+                        else "",
+                    }
+                )
+
+            groups.append(
+                {
+                    "user_id": u.id,
+                    "username": u.username,
+                    "email": u.email,
+                    "address": u.address,
+                    "phone_number": u.phone_number or "",
+                    "is_subscriber": bool(u.is_subscriber),
+                    "community_seq": u.community_seq,
+                    "community_code": u.community_code or "",
+                    "payment_count": len(payment_items),
+                    "unsent_invoice_count": unsent_count,
+                    "total_amount": total_amount,
+                    "payments": payment_items,
+                }
+            )
+
+        return Response(
+            {
+                "page": page_obj.number,
+                "page_size": page_size,
+                "total_users": paginator.count,
+                "total_pages": paginator.num_pages,
+                "has_previous": page_obj.has_previous(),
+                "has_next": page_obj.has_next(),
+                "results": groups,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class InternalPaymentInvoiceSentAPIView(AdminRequiredMixin, APIView):
+    """B端後台：更新單筆 SubscriptionPayment 的開立發票狀態（防 race condition）"""
+
+    permission_classes = [InternalAPICRUDPermission]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        payment = get_object_or_404(
+            SubscriptionPayment.objects.select_for_update(), pk=pk
+        )
+
+        if "is_invoice_sent" not in request.data:
+            return Response(
+                {"error": "缺少 is_invoice_sent 欄位。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        is_sent = request.data.get("is_invoice_sent", False)
+
+        update_fields = ["is_invoice_sent", "updated_at"]
+        payment.is_invoice_sent = is_sent
+
+        if "invoice_number" in request.data:
+            inv_num = (request.data.get("invoice_number") or "").strip()[:50]
+            payment.invoice_number = inv_num or None
+            update_fields.append("invoice_number")
+
+        payment.save(update_fields=update_fields)
+
+        return Response(
+            {
+                "id": payment.id,
+                "is_invoice_sent": payment.is_invoice_sent,
+                "invoice_number": payment.invoice_number or "",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def patch(self, request, pk):
+        return self.post(request, pk)

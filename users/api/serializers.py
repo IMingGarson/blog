@@ -10,9 +10,11 @@ from users.models import (
     SubscriptionPeriod,
 )
 from users.services import generate_community_promo_code
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from django.utils import timezone
 
 User = get_user_model()
-
 
 ALLOWED_EMAIL_DOMAINS = {
     "gmail.com",
@@ -21,6 +23,37 @@ ALLOWED_EMAIL_DOMAINS = {
     "yahoo.com",
     "kimo.com",
 }
+
+USERNAME_REGEX = re.compile(
+    r"^(?![\u3000\uff00-\uffef])[\x20-\x7e\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,15}$"
+)
+COMMUNITY_NAME_REGEX = re.compile(
+    r"^(?![\u3000\uff00-\uffef])[\x20-\x7e\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,15}$"
+)
+
+TAIPEI_TZ = ZoneInfo("Asia/Taipei")
+COMMUNITY_PROMO_DEADLINE = datetime(2027, 1, 1, 0, 0, 0, tzinfo=TAIPEI_TZ)
+
+now_taipei = timezone.now().astimezone(TAIPEI_TZ)
+
+if now_taipei < COMMUNITY_PROMO_DEADLINE:
+    ALLOWED_AMOUNTS = {
+        (True, SubscriptionPeriod.MONTHLY): 1000,
+        (True, SubscriptionPeriod.TRIMONTHLY): 3000,
+        (True, SubscriptionPeriod.YEARLY): 12000,
+        (False, SubscriptionPeriod.MONTHLY): 299,
+        (False, SubscriptionPeriod.TRIMONTHLY): 897,
+        (False, SubscriptionPeriod.YEARLY): 3299,
+    }
+else:
+    ALLOWED_AMOUNTS = {
+        (True, SubscriptionPeriod.MONTHLY): 1199,
+        (True, SubscriptionPeriod.TRIMONTHLY): 3597,
+        (True, SubscriptionPeriod.YEARLY): 13999,
+        (False, SubscriptionPeriod.MONTHLY): 299,
+        (False, SubscriptionPeriod.TRIMONTHLY): 897,
+        (False, SubscriptionPeriod.YEARLY): 3299,
+    }
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -100,23 +133,6 @@ class OTPVerificationSerializer(serializers.Serializer):
         attrs["phone_number"] = phone_number
         attrs["email_code"] = email_code
         return attrs
-
-
-USERNAME_REGEX = re.compile(
-    r"^(?![\u3000\uff00-\uffef])[\x20-\x7e\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,15}$"
-)
-COMMUNITY_NAME_REGEX = re.compile(
-    r"^(?![\u3000\uff00-\uffef])[\x20-\x7e\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,15}$"
-)
-ALLOWED_AMOUNTS = {
-    (True, SubscriptionPeriod.MONTHLY): 1199,
-    (True, SubscriptionPeriod.TRIMONTHLY): 3597,
-    (True, SubscriptionPeriod.YEARLY): 13999,
-    (False, SubscriptionPeriod.MONTHLY): 299,
-    (False, SubscriptionPeriod.TRIMONTHLY): 897,
-    (False, SubscriptionPeriod.YEARLY): 3299,
-}
-
 
 class SubscriptionPaymentSerializer(serializers.ModelSerializer):
     remember_invoice = serializers.BooleanField(write_only=True, default=False)

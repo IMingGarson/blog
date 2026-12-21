@@ -174,6 +174,7 @@ class SubscriptionPayment(models.Model):
         max_length=10, choices=Status.choices, default=Status.PENDING
     )
     invoice_number = models.CharField(max_length=50, null=True, blank=True)
+    is_invoice_sent = models.BooleanField(default=False)
     is_community = models.BooleanField(default=False)
 
     created_at = models.DateTimeField(auto_now_add=True)

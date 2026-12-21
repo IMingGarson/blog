@@ -1,0 +1,985 @@
+{% extends 'internal/base.html' %}
+
+{% block content %}
+<style>
+  .dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .header-title h2 {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .header-title p {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* 1.05s 自動消失的浮動提示 */
+  .mini-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 90;
+    padding: 11px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+    border: 1px solid transparent;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .mini-toast.is-open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .mini-toast.is-success {
+    background-color: #166534;
+    color: #ffffff;
+    border-color: #15803d;
+  }
+  .mini-toast.is-error {
+    background-color: #991b1b;
+    color: #ffffff;
+    border-color: #b91c1c;
+  }
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* 純自訂 Apple 風格 Dropdown（無原生 select） */
+  .apple-select-wrap {
+    position: relative;
+    min-width: 176px;
+  }
+  .apple-select-trigger {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .apple-select-trigger:hover {
+    border-color: #94a3b8;
+  }
+  .apple-select-trigger[aria-expanded="true"] {
+    border-color: var(--text-main);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  }
+  .apple-select-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+    flex-shrink: 0;
+  }
+  .apple-select-trigger[aria-expanded="true"] .apple-select-chevron {
+    transform: rotate(180deg);
+  }
+  .apple-select-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 100%;
+    z-index: 40;
+    padding: 6px;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  }
+  .apple-select-menu.is-open {
+    display: block;
+  }
+  .apple-select-option {
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .apple-select-option:hover {
+    background-color: #f1f5f9;
+  }
+  .apple-select-option.is-selected {
+    background-color: #f1f5f9;
+    font-weight: 700;
+  }
+  .apple-select-check {
+    width: 14px;
+    height: 14px;
+    color: #0071e3;
+    opacity: 0;
+  }
+  .apple-select-option.is-selected .apple-select-check {
+    opacity: 1;
+  }
+
+  .search-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 260px;
+    max-width: 380px;
+  }
+  .search-input {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--text-main);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  }
+  .btn-search {
+    min-height: 38px;
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: none;
+    background-color: var(--text-main);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Expandable 分組列表 */
+  .expand-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .expand-card {
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background-color: #ffffff;
+    overflow: hidden;
+  }
+  .expand-summary-btn {
+    width: 100%;
+    border: none;
+    background: #ffffff;
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns:
+      minmax(150px, 0.95fr)  /* 使用者名稱 */
+      minmax(120px, 0.85fr)  /* 購買方案 */
+      minmax(140px, 0.95fr)  /* 抬頭（縮短） */
+      minmax(220px, 2fr)     /* 地址（加寬） */
+      auto;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.16s ease;
+  }
+  .expand-summary-btn:hover {
+    background-color: #fafafa;
+  }
+  .summary-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .summary-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .summary-value-hero {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .summary-value-strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .summary-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 標籤 Highlight */
+  .tag-seq {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background-color: #fef3c7;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .tag-unsent {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: #fee2e2;
+    border: 1px solid #fca5a5;
+    color: #991b1b;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .tag-done {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: #dcfce7;
+    border: 1px solid #86efac;
+    color: #166534;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .expand-toggle-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .count-text {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+  .chevron-icon {
+    width: 18px;
+    height: 18px;
+    color: var(--text-muted);
+    transition: transform 0.2s ease;
+  }
+  .expand-card.is-open .chevron-icon {
+    transform: rotate(180deg);
+  }
+
+  .expand-panel {
+    display: none;
+    border-top: 1px solid var(--border-color);
+    background-color: #fafafa;
+    padding: 14px 18px 18px;
+  }
+  .expand-card.is-open .expand-panel {
+    display: block;
+  }
+  .payments-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .payment-card {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+  }
+  .payment-kv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .payment-kv-table th {
+    width: 104px;
+    padding: 4px 10px 4px 0;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .payment-kv-table td {
+    padding: 4px 0;
+    color: var(--text-main);
+    font-weight: 600;
+    word-break: break-word;
+    vertical-align: top;
+  }
+  .payment-kv-table tr.is-hero td {
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .payment-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    min-width: 170px;
+  }
+  .invoice-num-input {
+    width: 164px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    background-color: #ffffff;
+    color: var(--text-main);
+    outline: none;
+  }
+  .invoice-num-input:focus {
+    border-color: var(--text-main);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  }
+
+  /* 自訂 Apple 風格 Checkbox（完全取代瀏覽器預設） */
+  .apple-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+  .apple-checkbox input[type="checkbox"] {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border-radius: 6px;
+    border: 1.5px solid #94a3b8;
+    background-color: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    flex-shrink: 0;
+  }
+  .apple-checkbox input[type="checkbox"]:hover {
+    border-color: var(--text-main);
+  }
+  .apple-checkbox input[type="checkbox"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.22);
+  }
+  .apple-checkbox input[type="checkbox"]:checked {
+    background-color: #0071e3;
+    border-color: #0071e3;
+  }
+  .apple-checkbox input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 2.5px;
+    width: 5px;
+    height: 10px;
+    border: solid #ffffff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(42deg);
+  }
+  .apple-checkbox input[type="checkbox"]:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .page-btn {
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 1024px) {
+    .expand-summary-btn {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .expand-toggle-meta {
+      grid-column: 1 / -1;
+      justify-content: space-between;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+  }
+  @media (max-width: 720px) {
+    .payment-card {
+      grid-template-columns: 1fr;
+    }
+    .payment-controls {
+      align-items: flex-start;
+      flex-direction: row;
+      justify-content: space-between;
+      width: 100%;
+    }
+  }
+  @media (max-width: 640px) {
+    .expand-summary-btn {
+      grid-template-columns: 1fr;
+      padding: 14px;
+    }
+    .search-group {
+      max-width: 100%;
+    }
+  }
+</style>
+
+<div class="dashboard-header">
+  <div class="header-title">
+    <h2>購買紀錄管理</h2>
+    <p id="history-summary">僅顯示已審核紀錄，依會員分組檢視發票開立狀態</p>
+  </div>
+</div>
+
+<div id="mini-toast" class="mini-toast" role="status" aria-live="polite"></div>
+
+<div class="toolbar">
+  <div class="filter-controls">
+    <!-- 訂閱方案自訂 Dropdown -->
+    <div class="apple-select-wrap" id="plan-filter-wrap">
+      <button type="button" id="plan-filter-trigger" class="apple-select-trigger" aria-expanded="false" aria-haspopup="listbox">
+        <span id="plan-filter-label">方案：全部</span>
+        <svg class="apple-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      <div id="plan-filter-menu" class="apple-select-menu" role="listbox">
+        <button type="button" class="apple-select-option is-selected" data-value="all">
+          <span>方案：全部</span>
+          <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <button type="button" class="apple-select-option" data-value="community">
+          <span>社群訂閱</span>
+          <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <button type="button" class="apple-select-option" data-value="article">
+          <span>文章訂閱</span>
+          <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 發票狀態自訂 Dropdown -->
+    <div class="apple-select-wrap" id="invoice-filter-wrap">
+      <button type="button" id="invoice-filter-trigger" class="apple-select-trigger" aria-expanded="false" aria-haspopup="listbox">
+        <span id="invoice-filter-label">發票狀態：全部</span>
+        <svg class="apple-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      <div id="invoice-filter-menu" class="apple-select-menu" role="listbox">
+        <button type="button" class="apple-select-option is-selected" data-value="all">
+          <span>發票狀態：全部</span>
+          <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <button type="button" class="apple-select-option" data-value="0">
+          <span>尚未開立發票</span>
+          <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <button type="button" class="apple-select-option" data-value="1">
+          <span>已開立發票</span>
+          <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="search-group">
+    <input
+      type="text"
+      id="history-search-input"
+      class="search-input"
+      placeholder="搜尋 Email、姓名、統編、發票號碼..."
+    />
+    <button type="button" id="history-search-btn" class="btn-search">搜尋</button>
+  </div>
+</div>
+
+<div id="purchase-groups-container" class="expand-list"></div>
+
+<div id="history-pagination" class="pagination" style="display: none;">
+  <button type="button" id="history-prev-btn" class="page-btn">← 上一頁</button>
+  <span id="history-page-info">1 / 1</span>
+  <button type="button" id="history-next-btn" class="page-btn">下一頁 →</button>
+</div>
+
+<script>
+  const API_HISTORY_ENDPOINT = "/api/internal/purchase-history";
+  let currentPage = 1;
+  let totalPages = 1;
+  let invoiceSentFilter = "all";
+  let planFilter = "all";
+  let currentGroups = [];
+  const expandedUserIds = new Set();
+  let toastTimer = null;
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === name + "=") {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  function escapeHtml(val) {
+    const map = {
+      "&": "&",
+      "<": "<",
+      ">": ">",
+      '"': "\"",
+      "'": "'",
+    };
+    return String(val == null ? "" : val).replace(/[&<>"']/g, (ch) => map[ch]);
+  }
+
+  function showMiniToast(message, isSuccess = true) {
+    const toast = document.getElementById("mini-toast");
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.remove("is-success", "is-error");
+    toast.classList.add(isSuccess ? "is-success" : "is-error", "is-open");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove("is-open");
+    }, 1050);
+  }
+
+  function bindDropdown(wrapId, triggerId, labelId, menuId, onSelect) {
+    const wrap = document.getElementById(wrapId);
+    const trigger = document.getElementById(triggerId);
+    const label = document.getElementById(labelId);
+    const menu = document.getElementById(menuId);
+    if (!wrap || !trigger || !menu) return;
+
+    const options = menu.querySelectorAll(".apple-select-option");
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !menu.classList.contains("is-open");
+      document.querySelectorAll(".apple-select-menu.is-open").forEach((m) => {
+        if (m !== menu) {
+          m.classList.remove("is-open");
+          m.closest(".apple-select-wrap")?.querySelector(".apple-select-trigger")?.setAttribute("aria-expanded", "false");
+        }
+      });
+      menu.classList.toggle("is-open", willOpen);
+      trigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+
+    options.forEach((opt) => {
+      opt.addEventListener("click", () => {
+        const val = opt.dataset.value || "all";
+        options.forEach((o) => o.classList.toggle("is-selected", o === opt));
+        if (label) label.textContent = opt.querySelector("span")?.textContent || "";
+        menu.classList.remove("is-open");
+        trigger.setAttribute("aria-expanded", "false");
+        onSelect(val);
+      });
+    });
+  }
+
+  function initDropdowns() {
+    bindDropdown("plan-filter-wrap", "plan-filter-trigger", "plan-filter-label", "plan-filter-menu", (val) => {
+      planFilter = val;
+      fetchPurchaseHistory(1);
+    });
+    bindDropdown("invoice-filter-wrap", "invoice-filter-trigger", "invoice-filter-label", "invoice-filter-menu", (val) => {
+      invoiceSentFilter = val;
+      fetchPurchaseHistory(1);
+    });
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".apple-select-menu.is-open").forEach((m) => {
+        m.classList.remove("is-open");
+        m.closest(".apple-select-wrap")?.querySelector(".apple-select-trigger")?.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  function formatSummaryTitle(group) {
+    const first = Array.isArray(group.payments) && group.payments.length ? group.payments[0] : null;
+    if (!first) return "未填寫";
+    if (Number(first.invoice_type) === 3) {
+      return `${first.invoice_company_name}｜統編：${first.invoice_tax_id}`;
+    }
+    return first.customer_fullname;
+  }
+
+  function formatSummaryPlan(group) {
+    const first = Array.isArray(group.payments) && group.payments.length ? group.payments[0] : null;
+    if (!first) return "無方案";
+    return first.is_community ? "社群訂閱" : "文章訂閱";
+  }
+
+  async function toggleInvoiceSent(paymentId, checkboxEl, inputEl) {
+    const nextVal = checkboxEl.checked;
+    const invoiceNum = inputEl ? inputEl.value.trim() : "";
+
+    checkboxEl.disabled = true;
+    if (inputEl) inputEl.disabled = true;
+
+    try {
+      const res = await fetch(`/api/internal/payments/${paymentId}/invoice-sent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          is_invoice_sent: nextVal,
+          invoice_number: invoiceNum,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        checkboxEl.checked = !nextVal;
+        showMiniToast(data.error || data.detail || "更新失敗", false);
+        return;
+      }
+
+      // 立即更新本地資料並 re-render UI
+      for (const g of currentGroups) {
+        const target = (g.payments || []).find((p) => String(p.id) === String(paymentId));
+        if (target) {
+          target.is_invoice_sent = Boolean(data.is_invoice_sent);
+          if (data.invoice_number !== undefined) {
+            target.invoice_number = data.invoice_number;
+          }
+          g.unsent_invoice_count = (g.payments || []).filter((p) => !p.is_invoice_sent).length;
+          break;
+        }
+      }
+      renderGroups(currentGroups);
+      showMiniToast(Boolean(data.is_invoice_sent) ? "已標記開立發票" : "已取消開立標記", true);
+    } catch (err) {
+      checkboxEl.checked = !nextVal;
+      showMiniToast("網路錯誤，更新失敗", false);
+    } finally {
+      checkboxEl.disabled = false;
+      if (inputEl) inputEl.disabled = false;
+    }
+  }
+
+  function renderGroups(groups) {
+    const container = document.getElementById("purchase-groups-container");
+    if (!container) return;
+
+    if (!groups.length) {
+      container.innerHTML = `<div style="padding: 48px 0; text-align: center; color: var(--text-muted);">目前沒有符合條件的已審核購買紀錄。</div>`;
+      return;
+    }
+
+    container.innerHTML = groups
+      .map((g) => {
+        const isOpen = expandedUserIds.has(String(g.user_id));
+        const planText = formatSummaryPlan(g);
+        const seqTag = g.community_seq ? `<span class="tag-seq">編號 #${escapeHtml(g.community_seq)}</span>` : "";
+        const titleText = formatSummaryTitle(g);
+        const addressText = g.address ? escapeHtml(g.address) : `<span style="color: var(--text-muted); font-weight: 400;">未填寫</span>`;
+        const unsentTag =
+          g.unsent_invoice_count > 0
+            ? `<span class="tag-unsent">未開發票 ${g.unsent_invoice_count}</span>`
+            : `<span class="tag-done">已開立完畢</span>`;
+
+        const paymentsHtml = g.payments
+          .map((p) => {
+            const pPlan = p.is_community ? "社群訂閱" : "文章訂閱";
+            const invTypeText = Number(p.invoice_type) === 3 ? "三聯式" : "二聯式";
+            const invBuyerText =
+              Number(p.invoice_type) === 3
+                ? `${p.invoice_company_name}（統編：${p.invoice_tax_id}）`
+                : `${p.customer_fullname}${p.invoice_mobile_barcode ? `｜載具 ${p.invoice_mobile_barcode}` : ""}`;
+
+            return `
+              <div class="payment-card" data-payment-id="${p.id}">
+                <table class="payment-kv-table">
+                  <tbody>
+                    <tr class="is-hero">
+                      <th>購買人</th>
+                      <td>${escapeHtml(p.customer_fullname)}</td>
+                    </tr>
+                    <tr class="is-hero">
+                      <th>訂閱方案</th>
+                      <td>${escapeHtml(pPlan)}・${escapeHtml(p.subscription_period_label)}｜NT$ ${escapeHtml(Number(p.amount).toLocaleString("en-US"))}</td>
+                    </tr>
+                    <tr>
+                      <th>發票類型</th>
+                      <td>${escapeHtml(invTypeText)}</td>
+                    </tr>
+                    <tr>
+                      <th>發票抬頭</th>
+                      <td>${escapeHtml(invBuyerText)}</td>
+                    </tr>
+                    <tr>
+                      <th>後五碼</th>
+                      <td>${escapeHtml(p.account_last_5)}</td>
+                    </tr>
+                    <tr>
+                      <th>建立時間</th>
+                      <td>${escapeHtml(p.created_at)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="payment-controls">
+                  <input
+                    type="text"
+                    class="invoice-num-input js-invoice-num"
+                    data-payment-id="${p.id}"
+                    value="${escapeHtml(p.invoice_number)}"
+                    placeholder="輸入發票號碼"
+                  />
+                  <label class="apple-checkbox">
+                    <input
+                      type="checkbox"
+                      class="js-invoice-sent-cb"
+                      data-payment-id="${p.id}"
+                      ${p.is_invoice_sent ? "checked" : ""}
+                    />
+                    <span>已開立發票</span>
+                  </label>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+          
+        return `
+          <div class="expand-card ${isOpen ? "is-open" : ""}" data-user-id="${g.user_id}">
+            <button type="button" class="expand-summary-btn" aria-expanded="${isOpen ? "true" : "false"}">
+              <div class="summary-cell">
+                <span class="summary-label">使用者名稱</span>
+                <span class="summary-value-hero">${escapeHtml(g.username)}</span>
+                <span class="summary-sub">${escapeHtml(g.email)}</span>
+              </div>
+              <div class="summary-cell">
+                <span class="summary-label">購買方案</span>
+                <span class="summary-value-hero">${escapeHtml(planText)}</span>
+                ${seqTag}
+              </div>
+              <div class="summary-cell">
+                <span class="summary-label">抬頭</span>
+                <span class="summary-value-strong">${escapeHtml(titleText)}</span>
+              </div>
+              <div class="summary-cell">
+                <span class="summary-label">地址</span>
+                <span class="summary-value-strong" style="white-space: normal; word-break: break-word;">${addressText}</span>
+              </div>
+              <div class="expand-toggle-meta">
+                ${unsentTag}
+                <span class="count-text">共 ${g.payment_count} 筆</span>
+                <svg class="chevron-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </button>
+            <div class="expand-panel">
+              <div class="payments-stack">${paymentsHtml}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll(".expand-summary-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const card = btn.closest(".expand-card");
+        if (!card) return;
+        const uid = String(card.dataset.userId || "");
+        const willOpen = !card.classList.contains("is-open");
+        card.classList.toggle("is-open", willOpen);
+        btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (willOpen) expandedUserIds.add(uid);
+        else expandedUserIds.delete(uid);
+      });
+    });
+
+    container.querySelectorAll(".js-invoice-sent-cb").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const pid = cb.dataset.paymentId;
+        const inputEl = container.querySelector(`.js-invoice-num[data-payment-id="${pid}"]`);
+        toggleInvoiceSent(pid, cb, inputEl);
+      });
+    });
+
+    container.querySelectorAll(".js-invoice-num").forEach((inputEl) => {
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const pid = inputEl.dataset.paymentId;
+          const cb = container.querySelector(`.js-invoice-sent-cb[data-payment-id="${pid}"]`);
+          if (cb) toggleInvoiceSent(pid, cb, inputEl);
+        }
+      });
+    });
+  }
+
+  async function fetchPurchaseHistory(page = 1) {
+    currentPage = page;
+    const q = document.getElementById("history-search-input")?.value.trim() || "";
+
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      page_size: "15",
+      invoice_sent: invoiceSentFilter,
+      plan: planFilter,
+      status: "COMPLETED",
+    });
+    if (q) params.set("q", q);
+
+    const summary = document.getElementById("history-summary");
+    if (summary) summary.textContent = "載入中...";
+
+    try {
+      const res = await fetch(`${API_HISTORY_ENDPOINT}?${params.toString()}`, {
+        credentials: "same-origin",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (summary) summary.textContent = data.error || "載入失敗";
+        return;
+      }
+
+      totalPages = Math.max(1, Number(data.total_pages || 1));
+      currentPage = Number(data.page || 1);
+      currentGroups = Array.isArray(data.results) ? data.results : [];
+
+      renderGroups(currentGroups);
+
+      if (summary) {
+        summary.textContent = `共 ${Number(data.total_users || 0)} 位會員有已審核購買紀錄`;
+      }
+
+      const paginationEl = document.getElementById("history-pagination");
+      const pageInfo = document.getElementById("history-page-info");
+      const prevBtn = document.getElementById("history-prev-btn");
+      const nextBtn = document.getElementById("history-next-btn");
+      if (paginationEl) {
+        paginationEl.style.display = (data.total_users || 0) > 0 ? "flex" : "none";
+      }
+      if (pageInfo) pageInfo.textContent = `${currentPage} / ${totalPages}`;
+      if (prevBtn) prevBtn.disabled = currentPage <= 1;
+      if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+    } catch (err) {
+      if (summary) summary.textContent = "網路連線發生錯誤";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initDropdowns();
+    document.getElementById("history-search-btn")?.addEventListener("click", () => fetchPurchaseHistory(1));
+    document.getElementById("history-search-input")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        fetchPurchaseHistory(1);
+      }
+    });
+    document.getElementById("history-prev-btn")?.addEventListener("click", () => {
+      if (currentPage > 1) fetchPurchaseHistory(currentPage - 1);
+    });
+    document.getElementById("history-next-btn")?.addEventListener("click", () => {
+      if (currentPage < totalPages) fetchPurchaseHistory(currentPage + 1);
+    });
+    fetchPurchaseHistory(1);
+  });
+</script>
+{% endblock %}

@@ -14,6 +14,9 @@ from .views import (
     InternalPasswordResetPageView,
     InternalAdminUserPasswordResetPageView,
     InternalAdminSetUserPasswordAPIView,
+    InternalPurchaseHistoryView,
+    InternalPurchaseHistoryAPIView,
+    InternalPaymentInvoiceSentAPIView,
 )
 
 
@@ -86,6 +89,21 @@ urlpatterns = [
         "api/internal/admin/reset-user-password",
         InternalAdminSetUserPasswordAPIView.as_view(),
         name="internal_admin_reset_user_password",
+    ),
+    path(
+        "internal/purchase-history",
+        InternalPurchaseHistoryView.as_view(),
+        name="internal_purchase_history",
+    ),
+    path(
+        "api/internal/purchase-history",
+        InternalPurchaseHistoryAPIView.as_view(),
+        name="api_internal_purchase_history",
+    ),
+    path(
+        "api/internal/payments/<int:pk>/invoice-sent",
+        InternalPaymentInvoiceSentAPIView.as_view(),
+        name="api_internal_payment_invoice_sent",
     ),
     path("api/internal/", include(router.urls)),
 ]
