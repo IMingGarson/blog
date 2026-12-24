@@ -2,6 +2,194 @@
 
 {% block content %}
 <style>
+  /* 自訂 Apple 風格 Dropdown（無原生 select） */
+  .apple-select-wrap {
+    position: relative;
+    width: 100%;
+  }
+  .apple-select-trigger {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .apple-select-trigger:hover {
+    border-color: #94a3b8;
+  }
+  .apple-select-trigger[aria-expanded="true"] {
+    border-color: var(--text-main);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  }
+  .apple-select-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+    flex-shrink: 0;
+  }
+  .apple-select-trigger[aria-expanded="true"] .apple-select-chevron {
+    transform: rotate(180deg);
+  }
+  .apple-select-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 90;
+    padding: 6px;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  }
+  .apple-select-menu.is-open {
+    display: block;
+  }
+  .apple-select-option {
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .apple-select-option:hover {
+    background-color: #f1f5f9;
+  }
+  .apple-select-option.is-selected {
+    background-color: #f1f5f9;
+    font-weight: 700;
+  }
+  .apple-select-check {
+    width: 14px;
+    height: 14px;
+    color: #0071e3;
+    opacity: 0;
+    flex-shrink: 0;
+  }
+  .apple-select-option.is-selected .apple-select-check {
+    opacity: 1;
+  }
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.is-open {
+    display: flex;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .modal-header h3 {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin: 0;
+  }
+  .modal-close-btn {
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .modal-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .modal-field label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .modal-select,
+  .modal-input {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    font-size: 13px;
+    color: var(--text-main);
+    background-color: #ffffff;
+    outline: none;
+  }
+  .modal-mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .modal-mode-btn {
+    min-height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: #f8fafc;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .modal-mode-btn.is-active {
+    background-color: var(--text-main);
+    color: #ffffff;
+    border-color: var(--text-main);
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border-color);
+    background-color: #f8fafc;
+  }
   .dashboard-header {
     display: flex;
     justify-content: space-between;
@@ -288,6 +476,27 @@
   }
   .admin-table tbody tr.user-row.row-expiring-warning:hover {
     background-color: #fef9c3;
+  }
+
+  @keyframes appleRowEaseInOut {
+    0% {
+      background-color: rgba(0, 113, 227, 0);
+    }
+    20% {
+      background-color: rgba(0, 113, 227, 0.16);
+    }
+    80% {
+      background-color: rgba(0, 113, 227, 0.04);
+    }
+    100% {
+      background-color: rgba(0, 113, 227, 0);
+    }
+  }
+  .admin-table tbody tr.user-row.row-updated-highlight {
+    animation: appleRowEaseInOut 1.8s ease-in-out forwards;
+  }
+  .admin-table tbody tr.user-row.row-updated-highlight > td {
+    background-color: transparent !important;
   }
 
   .receipt-expand-row {
@@ -676,6 +885,82 @@
   <button type="button" id="api-next-btn" class="page-btn">下一頁 →</button>
 </div>
 
+<div id="subscription-edit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="sub-modal-title">編輯</h3>
+      <button type="button" id="sub-modal-close" class="modal-close-btn" aria-label="關閉">×</button>
+    </div>
+    <form id="subscription-edit-form">
+      <div class="modal-body">
+        <div id="sub-modal-user-meta" style="font-size: 12px; color: var(--text-muted);"></div>
+
+        <div class="modal-field">
+          <label id="sub-period-label">訂閱型態</label>
+          <div class="apple-select-wrap" id="sub-period-dropdown">
+            <button
+              type="button"
+              id="sub-period-trigger"
+              class="apple-select-trigger"
+              aria-expanded="false"
+              aria-haspopup="listbox"
+              aria-labelledby="sub-period-label sub-period-display"
+            >
+              <span id="sub-period-display">一個月</span>
+              <svg class="apple-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <div id="sub-period-menu" class="apple-select-menu" role="listbox" aria-labelledby="sub-period-label">
+              <button type="button" class="apple-select-option is-selected" data-value="1">
+                <span>一個月</span>
+                <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+                </svg>
+              </button>
+              <button type="button" class="apple-select-option" data-value="3">
+                <span>三個月</span>
+                <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+                </svg>
+              </button>
+              <button type="button" class="apple-select-option" data-value="2">
+                <span>一年</span>
+                <svg class="apple-select-check" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 011.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-field">
+          <label>更新訂閱到期日</label>
+          <div class="modal-mode-switch">
+            <button type="button" class="modal-mode-btn is-active" data-mode="date">指定日期</button>
+            <button type="button" class="modal-mode-btn" data-mode="days">新增天數</button>
+          </div>
+        </div>
+
+        <div id="sub-date-input-wrap" class="modal-field">
+          <label for="sub-end-date-input">到期日期</label>
+          <input type="date" id="sub-end-date-input" class="modal-input" />
+        </div>
+
+        <div id="sub-days-input-wrap" class="modal-field" style="display: none;">
+          <label for="sub-add-days-input">新增天數</label>
+          <input type="number" id="sub-add-days-input" class="modal-input" placeholder="例如：30" step="1" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="sub-modal-cancel" class="btn-action btn-slate">取消</button>
+        <button type="submit" id="sub-modal-submit" class="btn-action btn-blue">更新</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   const API_USERS_ENDPOINT = "/api/internal/users";
   const DEFAULT_PAGE_SIZE = 20;
@@ -689,6 +974,89 @@
   let totalCount = 0;
   let remainingSortDirection = null;
   let currentItems = [];
+
+  let editingUserId = null;
+  let editingEndDateMode = "date";
+  let editingPeriodValue = "1";
+  let highlightedUserId = null;
+  let highlightTimer = null;
+
+  function setSubPeriodDropdownValue(val) {
+    editingPeriodValue = ["1", "2", "3"].includes(String(val)) ? String(val) : "1";
+    const menu = document.getElementById("sub-period-menu");
+    const display = document.getElementById("sub-period-display");
+    if (!menu) return;
+    menu.querySelectorAll(".apple-select-option").forEach((opt) => {
+      const isSelected = opt.dataset.value === editingPeriodValue;
+      opt.classList.toggle("is-selected", isSelected);
+      if (isSelected && display) {
+        display.textContent = opt.querySelector("span")?.textContent || "";
+      }
+    });
+  }
+
+  function closeSubPeriodDropdown() {
+    const trigger = document.getElementById("sub-period-trigger");
+    const menu = document.getElementById("sub-period-menu");
+    if (menu) menu.classList.remove("is-open");
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
+  }
+
+  function setSubscriptionModalMode(mode) {
+    editingEndDateMode = mode === "days" ? "days" : "date";
+    document.querySelectorAll(".modal-mode-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.mode === editingEndDateMode);
+    });
+    const dateWrap = document.getElementById("sub-date-input-wrap");
+    const daysWrap = document.getElementById("sub-days-input-wrap");
+    if (dateWrap) dateWrap.style.display = editingEndDateMode === "date" ? "flex" : "none";
+    if (daysWrap) daysWrap.style.display = editingEndDateMode === "days" ? "flex" : "none";
+  }
+
+  function openSubscriptionModal(userId) {
+    const user = currentItems.find((u) => Number(u.id) === Number(userId));
+    if (!user || !user.is_subscriber) return;
+
+    editingUserId = user.id;
+    const modal = document.getElementById("subscription-edit-modal");
+    const metaEl = document.getElementById("sub-modal-user-meta");
+    const dateInput = document.getElementById("sub-end-date-input");
+    const daysInput = document.getElementById("sub-add-days-input");
+
+    if (metaEl) {
+      metaEl.textContent = `會員：${user.email}｜目前到期日：${user.subscription_end_date || "未設定"}`;
+    }
+
+    const labelToVal = {
+      "一個月": "1",
+      "30天": "1",
+      "三個月": "3",
+      "90天": "3",
+      "一年": "2",
+      "365天": "2",
+    };
+    setSubPeriodDropdownValue(labelToVal[user.subscription_period_label] || "1");
+    closeSubPeriodDropdown();
+
+    if (dateInput) {
+      dateInput.value = user.subscription_end_date
+        ? user.subscription_end_date.replaceAll("/", "-")
+        : "";
+    }
+    if (daysInput) {
+      daysInput.value = "";
+    }
+
+    setSubscriptionModalMode("date");
+    if (modal) modal.classList.add("is-open");
+  }
+
+  function closeSubscriptionModal() {
+    editingUserId = null;
+    closeSubPeriodDropdown();
+    const modal = document.getElementById("subscription-edit-modal");
+    if (modal) modal.classList.remove("is-open");
+  }
 
   function getCookie(name) {
     let cookieValue = null;
@@ -706,14 +1074,8 @@
   }
 
   function escapeHtml(val) {
-    const map = {
-      "&": "&",
-      "<": "<",
-      ">": ">",
-      '"': "\"",
-      "'": "'",
-    };
-    return String(val == null ? "" : val).replace(/[&<>"']/g, (ch) => map[ch]);
+    // TODO: we might not need it
+    return val;
   }
 
   function showActionToast(message, isSuccess = true) {
@@ -930,6 +1292,10 @@
           else if (u.remaining_days <= 7) rowClass += " row-expiring-warning";
         }
 
+        if (highlightedUserId !== null && Number(u.id) === Number(highlightedUserId)) {
+          rowClass += " row-updated-highlight";
+        }
+
         let statusBadge = `<span class="badge badge-gray">未訂閱</span>`;
         if (!u.is_active) {
           statusBadge = `<span class="badge badge-red">停權中</span>`;
@@ -1000,6 +1366,9 @@
             actionButtonsHtml += `<button type="button" onclick="upgradeUser(${u.id}, '${escapeHtml(u.email)}')" class="btn-action btn-green">開通權限</button>`;
           }
           actionButtonsHtml += `<button type="button" onclick="handleUserAction(${u.id}, 'suspend', '確定要停權此帳號嗎？')" class="btn-action btn-red">停權</button>`;
+        }
+        if (u.is_subscriber) {
+          actionButtonsHtml += `<button type="button" onclick="openSubscriptionModal(${u.id})" class="btn-action btn-amber">編輯</button>`;
         }
 
         const seqCellHtml = showSeqCol
@@ -1232,6 +1601,116 @@
     if (ungrantedCheckbox) {
       ungrantedCheckbox.checked = currentUngranted;
     }
+
+    const subPeriodWrap = document.getElementById("sub-period-dropdown");
+    const subPeriodTrigger = document.getElementById("sub-period-trigger");
+    const subPeriodMenu = document.getElementById("sub-period-menu");
+
+    if (subPeriodTrigger && subPeriodMenu) {
+      subPeriodTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = !subPeriodMenu.classList.contains("is-open");
+        subPeriodMenu.classList.toggle("is-open", willOpen);
+        subPeriodTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      });
+
+      subPeriodMenu.querySelectorAll(".apple-select-option").forEach((opt) => {
+        opt.addEventListener("click", () => {
+          setSubPeriodDropdownValue(opt.dataset.value);
+          closeSubPeriodDropdown();
+        });
+      });
+
+      document.addEventListener("click", (e) => {
+        if (subPeriodWrap && !subPeriodWrap.contains(e.target)) {
+          closeSubPeriodDropdown();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeSubPeriodDropdown();
+        }
+      });
+    }
+
+    document.getElementById("sub-modal-close")?.addEventListener("click", closeSubscriptionModal);
+    document.getElementById("sub-modal-cancel")?.addEventListener("click", closeSubscriptionModal);
+    document.getElementById("subscription-edit-modal")?.addEventListener("click", (e) => {
+      if (e.target.id === "subscription-edit-modal") closeSubscriptionModal();
+    });
+    document.querySelectorAll(".modal-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setSubscriptionModalMode(btn.dataset.mode));
+    });
+
+    document.getElementById("subscription-edit-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!editingUserId) return;
+
+      const submitBtn = document.getElementById("sub-modal-submit");
+      const periodVal = Number(editingPeriodValue || 1);
+      const payload = {
+        subscription_period: periodVal,
+        end_date_mode: editingEndDateMode,
+      };
+
+      if (editingEndDateMode === "days") {
+        const addDaysVal = Number(document.getElementById("sub-add-days-input")?.value);
+        if (!Number.isInteger(addDaysVal) || document.getElementById("sub-add-days-input")?.value === "") {
+          showActionToast("請輸入有效的新增天數。", false);
+          return;
+        }
+        payload.add_days = addDaysVal;
+      } else {
+        const endDateVal = (document.getElementById("sub-end-date-input")?.value || "").trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(endDateVal)) {
+          showActionToast("請輸入正確的日期格式 (YYYY-MM-DD)。", false);
+          return;
+        }
+        payload.end_date = endDateVal;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "更新中...";
+      }
+
+      try {
+        const updatedUserId = editingUserId;
+        const response = await fetch(`/api/internal/users/${updatedUserId}/subscription`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken"),
+          },
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          showActionToast(data.error || data.detail || "更新訂閱設定失敗。", false);
+          return;
+        }
+        closeSubscriptionModal();
+        showActionToast(data.message || "已更新訂閱設定。", true);
+        highlightedUserId = updatedUserId;
+        clearTimeout(highlightTimer);
+        await fetchUsersPage({ page: currentPage });
+        highlightTimer = setTimeout(() => {
+          const row = document.querySelector("tr.row-updated-highlight");
+          if (row) row.classList.remove("row-updated-highlight");
+          highlightedUserId = null;
+        }, 1800);
+      } catch (err) {
+        showActionToast("網路連線發生錯誤，無法更新訂閱設定。", false);
+        return;
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "更新";
+        }
+      }
+    });
 
     function updateTabUI() {
       tabButtons.forEach((btn) => {

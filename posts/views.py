@@ -11,6 +11,7 @@ from users.models import (
 from .serializers import PostSerializer
 from rest_framework import status
 from django.db.models import (
+    F,
     Prefetch,
     Q,
     Max,
@@ -26,7 +27,7 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from django.views.decorators.cache import never_cache
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from django.core.cache import cache
 from types import SimpleNamespace
 from django.core.mail import send_mail
@@ -1153,6 +1154,19 @@ class InternalPurchaseHistoryAPIView(AdminRequiredMixin, APIView):
         if plan_filter not in ("all", "community", "article"):
             plan_filter = "all"
 
+        sort_by = (request.GET.get("sort_by") or "").strip().lower()
+        sort_dir = (request.GET.get("sort_dir") or "").strip().lower()
+
+        if plan_filter == "community":
+            if sort_by not in ("community_seq", "index"):
+                sort_by = "community_seq"
+            if sort_dir not in ("asc", "desc"):
+                sort_dir = "asc"
+        else:
+            sort_by = "index"
+            if sort_dir not in ("asc", "desc"):
+                sort_dir = "desc"
+
         payment_qs = SubscriptionPayment.objects.filter(
             status=SubscriptionPayment.Status.COMPLETED
         ).order_by("-created_at")
@@ -1193,6 +1207,16 @@ class InternalPurchaseHistoryAPIView(AdminRequiredMixin, APIView):
                 | Q(subscription_payments__invoice_tax_id__icontains=q)
             )
 
+        if plan_filter == "community" and sort_by == "community_seq":
+            order_expr = (
+                F("community_seq").asc(nulls_last=True)
+                if sort_dir == "asc"
+                else F("community_seq").desc(nulls_last=True)
+            )
+            users_qs = users_qs.order_by(order_expr, "-id")
+        else:
+            users_qs = users_qs.order_by("id" if sort_dir == "asc" else "-id")
+
         users_qs = (
             users_qs.select_related("invoice_profile")
             .prefetch_related(
@@ -1203,7 +1227,6 @@ class InternalPurchaseHistoryAPIView(AdminRequiredMixin, APIView):
                 )
             )
             .distinct()
-            .order_by("-id")
         )
 
         paginator = Paginator(users_qs, page_size)
@@ -1219,7 +1242,6 @@ class InternalPurchaseHistoryAPIView(AdminRequiredMixin, APIView):
             if not payments:
                 continue
 
-            profile = getattr(u, "invoice_profile", None)
             total_amount = sum(int(p.amount or 0) for p in payments)
             unsent_count = sum(1 for p in payments if not p.is_invoice_sent)
 
@@ -1281,6 +1303,8 @@ class InternalPurchaseHistoryAPIView(AdminRequiredMixin, APIView):
                 "total_pages": paginator.num_pages,
                 "has_previous": page_obj.has_previous(),
                 "has_next": page_obj.has_next(),
+                "sort_by": sort_by,
+                "sort_dir": sort_dir,
                 "results": groups,
             },
             status=status.HTTP_200_OK,
@@ -1327,3 +1351,97 @@ class InternalPaymentInvoiceSentAPIView(AdminRequiredMixin, APIView):
 
     def patch(self, request, pk):
         return self.post(request, pk)
+
+
+class InternalUpdateUserSubscriptionAPIView(AdminRequiredMixin, APIView):
+    """B端後台：編輯已訂閱會員的訂閱型態與訂閱到期日"""
+
+    permission_classes = [InternalAPICRUDPermission]
+
+    VALID_PERIODS = {
+        SubscriptionPeriod.MONTHLY,
+        SubscriptionPeriod.TRIMONTHLY,
+        SubscriptionPeriod.YEARLY,
+    }
+
+    @transaction.atomic
+    def post(self, request, pk):
+        user = get_object_or_404(User.objects.select_for_update(), pk=pk)
+
+        if not user.is_subscriber:
+            return Response(
+                {"error": "此會員目前非訂閱狀態，無法編輯訂閱型態與到期日。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_period = request.data.get("subscription_period")
+        try:
+            period = int(raw_period)
+        except (TypeError, ValueError):
+            return Response(
+                {"error": "訂閱型態格式錯誤。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if period not in self.VALID_PERIODS:
+            return Response(
+                {"error": "訂閱型態僅支援一個月 (1)、三個月 (3) 或一年 (2)。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        mode = (request.data.get("end_date_mode") or "date").strip().lower()
+        tz = timezone.get_current_timezone()
+
+        if mode == "days":
+            raw_days = request.data.get("add_days")
+            try:
+                add_days = int(raw_days)
+            except (TypeError, ValueError):
+                return Response(
+                    {"error": "請輸入有效的新增天數（整數）。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            base_dt = user.subscription_end_date or timezone.now()
+            if timezone.is_naive(base_dt):
+                base_dt = timezone.make_aware(base_dt, tz)
+            new_end_date = base_dt + timedelta(days=add_days)
+        else:
+            raw_date = (request.data.get("end_date") or "").strip()
+            try:
+                parsed_date = datetime.strptime(raw_date, "%Y-%m-%d").date()
+            except ValueError:
+                return Response(
+                    {"error": "日期格式錯誤，請使用 YYYY-MM-DD。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            new_end_date = timezone.make_aware(
+                datetime.combine(parsed_date, time(23, 59, 59)),
+                tz,
+            )
+
+        latest_payment = (
+            SubscriptionPayment.objects.select_for_update()
+            .filter(user=user)
+            .order_by("-created_at")
+            .first()
+        )
+        if latest_payment:
+            latest_payment.subscription_period = period
+            latest_payment.save(update_fields=["subscription_period", "updated_at"])
+
+        user.subscription_end_date = new_end_date
+        user.save(update_fields=["subscription_end_date"])
+
+        period_label = dict(SubscriptionPeriod.choices).get(period, "-")
+        return Response(
+            {
+                "message": "已更新會員訂閱型態與到期日。",
+                "user_id": user.id,
+                "subscription_period": period,
+                "subscription_period_label": period_label,
+                "subscription_end_date": timezone.localtime(new_end_date).strftime(
+                    "%Y/%m/%d"
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )

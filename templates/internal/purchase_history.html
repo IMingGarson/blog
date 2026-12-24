@@ -194,73 +194,129 @@
     white-space: nowrap;
   }
 
-  /* Expandable 分組列表 */
-  .expand-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .expand-card {
+  /* Table + Expandable Row 容器 */
+  .history-table-card {
     border: 1px solid var(--border-color);
     border-radius: 16px;
     background-color: #ffffff;
     overflow: hidden;
   }
-  .expand-summary-btn {
+  .table-responsive {
     width: 100%;
-    border: none;
-    background: #ffffff;
-    padding: 16px 18px;
-    display: grid;
-    grid-template-columns:
-      minmax(150px, 0.95fr)  /* 使用者名稱 */
-      minmax(120px, 0.85fr)  /* 購買方案 */
-      minmax(140px, 0.95fr)  /* 抬頭（縮短） */
-      minmax(220px, 2fr)     /* 地址（加寬） */
-      auto;
-    align-items: center;
-    gap: 14px;
+    overflow-x: auto;
+  }
+  .history-table {
+    width: 100%;
+    min-width: 880px;
+    border-collapse: collapse;
     text-align: left;
-    cursor: pointer;
-    transition: background-color 0.16s ease;
   }
-  .expand-summary-btn:hover {
-    background-color: #fafafa;
-  }
-  .summary-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .summary-label {
-    font-size: 11px;
-    font-weight: 500;
+  .history-table thead th {
+    padding: 13px 16px;
+    font-size: 12px;
+    font-weight: 700;
     color: var(--text-muted);
+    background-color: #f8fafc;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+  .sort-header-btn {
+    border: none;
+    background: transparent;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-main);
+    cursor: pointer;
+  }
+  .sort-header-btn:hover {
+    color: #0071e3;
+  }
+  .sort-arrow {
+    font-size: 11px;
+    color: #0071e3;
+    font-weight: 800;
+  }
+
+  .history-group-body tr.expand-row {
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+  .history-group-body tr.expand-row:hover {
+    background-color: #f8fafc;
+  }
+  .history-group-body tr.expand-row td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+  .history-group-body.is-open tr.expand-row td {
+    border-bottom-color: #e2e8f0;
+    background-color: #f8fafc;
+  }
+
+  .col-index {
+    width: 104px;
+    white-space: nowrap;
+  }
+  .col-user {
+    width: 18%;
+    min-width: 150px;
+  }
+  .col-plan {
+    width: 14%;
+    min-width: 120px;
+  }
+  .col-title {
+    width: 18%;
+    min-width: 150px;
+  }
+  .col-address {
+    width: 30%;
+    min-width: 220px;
+  }
+  .col-meta {
+    width: 14%;
+    min-width: 148px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .row-index-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background-color: #f1f5f9;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   .summary-value-hero {
-    font-size: 15px;
+    display: block;
+    font-size: 14px;
     font-weight: 800;
     color: var(--text-main);
     letter-spacing: -0.01em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .summary-value-strong {
-    font-size: 14px;
+    display: block;
+    font-size: 13px;
     font-weight: 700;
     color: var(--text-main);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    word-break: break-word;
   }
   .summary-sub {
+    display: block;
     font-size: 12px;
     color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    margin-top: 2px;
   }
 
   /* 標籤 Highlight */
@@ -302,36 +358,39 @@
     white-space: nowrap;
   }
 
-  .expand-toggle-meta {
-    display: flex;
+  .meta-inline {
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
+    justify-content: flex-end;
+    gap: 8px;
   }
   .count-text {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--text-main);
-    white-space: nowrap;
   }
   .chevron-icon {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     color: var(--text-muted);
     transition: transform 0.2s ease;
+    flex-shrink: 0;
   }
-  .expand-card.is-open .chevron-icon {
+  .history-group-body.is-open .chevron-icon {
     transform: rotate(180deg);
   }
 
-  .expand-panel {
+  /* 展開明細列 */
+  tr.expand-detail-row {
     display: none;
-    border-top: 1px solid var(--border-color);
-    background-color: #fafafa;
-    padding: 14px 18px 18px;
   }
-  .expand-card.is-open .expand-panel {
-    display: block;
+  .history-group-body.is-open tr.expand-detail-row {
+    display: table-row;
+  }
+  tr.expand-detail-row > td {
+    background-color: #fafafa;
+    border-bottom: 1px solid var(--border-color);
+    padding: 14px 18px 18px;
   }
   .payments-stack {
     display: flex;
@@ -451,6 +510,13 @@
     cursor: not-allowed;
   }
 
+  .empty-state {
+    padding: 48px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
   .pagination {
     display: flex;
     justify-content: space-between;
@@ -472,17 +538,6 @@
     cursor: not-allowed;
   }
 
-  @media (max-width: 1024px) {
-    .expand-summary-btn {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .expand-toggle-meta {
-      grid-column: 1 / -1;
-      justify-content: space-between;
-      padding-top: 8px;
-      border-top: 1px solid #f1f5f9;
-    }
-  }
   @media (max-width: 720px) {
     .payment-card {
       grid-template-columns: 1fr;
@@ -492,12 +547,6 @@
       flex-direction: row;
       justify-content: space-between;
       width: 100%;
-    }
-  }
-  @media (max-width: 640px) {
-    .expand-summary-btn {
-      grid-template-columns: 1fr;
-      padding: 14px;
     }
     .search-group {
       max-width: 100%;
@@ -588,7 +637,32 @@
   </div>
 </div>
 
-<div id="purchase-groups-container" class="expand-list"></div>
+<div class="history-table-card">
+  <div class="table-responsive">
+    <table class="history-table" id="purchase-history-table">
+      <thead>
+        <tr>
+          <th class="col-index">
+            <button type="button" id="sort-index-btn" class="sort-header-btn" aria-label="切換編號排序">
+              <span id="sort-index-label">編號</span>
+              <span id="sort-index-arrow" class="sort-arrow">↓</span>
+            </button>
+          </th>
+          <th class="col-user">使用者名稱</th>
+          <th class="col-plan">購買方案</th>
+          <th class="col-title">抬頭</th>
+          <th class="col-address">地址</th>
+          <th class="col-meta">發票狀態 / 筆數</th>
+        </tr>
+      </thead>
+      <tbody id="purchase-groups-empty" style="display: none;">
+        <tr>
+          <td colspan="6" class="empty-state">目前沒有符合條件的已審核購買紀錄。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 
 <div id="history-pagination" class="pagination" style="display: none;">
   <button type="button" id="history-prev-btn" class="page-btn">← 上一頁</button>
@@ -598,10 +672,13 @@
 
 <script>
   const API_HISTORY_ENDPOINT = "/api/internal/purchase-history";
+  const PAGE_SIZE = 15;
   let currentPage = 1;
   let totalPages = 1;
   let invoiceSentFilter = "all";
   let planFilter = "all";
+  let sortBy = "index";
+  let sortDir = "desc";
   let currentGroups = [];
   const expandedUserIds = new Set();
   let toastTimer = null;
@@ -644,6 +721,17 @@
     }, 1050);
   }
 
+  function syncSortHeaderUI() {
+    const labelEl = document.getElementById("sort-index-label");
+    const arrowEl = document.getElementById("sort-index-arrow");
+    if (labelEl) {
+      labelEl.textContent = planFilter === "community" ? "社群編號" : "編號";
+    }
+    if (arrowEl) {
+      arrowEl.textContent = sortDir === "asc" ? "↑" : "↓";
+    }
+  }
+
   function bindDropdown(wrapId, triggerId, labelId, menuId, onSelect) {
     const wrap = document.getElementById(wrapId);
     const trigger = document.getElementById(triggerId);
@@ -681,6 +769,14 @@
   function initDropdowns() {
     bindDropdown("plan-filter-wrap", "plan-filter-trigger", "plan-filter-label", "plan-filter-menu", (val) => {
       planFilter = val;
+      if (planFilter === "community") {
+        sortBy = "community_seq";
+        sortDir = "asc";
+      } else {
+        sortBy = "index";
+        sortDir = "desc";
+      }
+      syncSortHeaderUI();
       fetchPurchaseHistory(1);
     });
     bindDropdown("invoice-filter-wrap", "invoice-filter-trigger", "invoice-filter-label", "invoice-filter-menu", (val) => {
@@ -737,7 +833,6 @@
         return;
       }
 
-      // 立即更新本地資料並 re-render UI
       for (const g of currentGroups) {
         const target = (g.payments || []).find((p) => String(p.id) === String(paymentId));
         if (target) {
@@ -761,25 +856,42 @@
   }
 
   function renderGroups(groups) {
-    const container = document.getElementById("purchase-groups-container");
-    if (!container) return;
+    const table = document.getElementById("purchase-history-table");
+    const emptyBody = document.getElementById("purchase-groups-empty");
+    if (!table || !emptyBody) return;
+
+    table.querySelectorAll("tbody.history-group-body").forEach((el) => el.remove());
 
     if (!groups.length) {
-      container.innerHTML = `<div style="padding: 48px 0; text-align: center; color: var(--text-muted);">目前沒有符合條件的已審核購買紀錄。</div>`;
+      emptyBody.style.display = "table-row-group";
       return;
     }
+    emptyBody.style.display = "none";
 
-    container.innerHTML = groups
-      .map((g) => {
+    const tbodiesHtml = groups
+      .map((g, idx) => {
         const isOpen = expandedUserIds.has(String(g.user_id));
         const planText = formatSummaryPlan(g);
-        const seqTag = g.community_seq ? `<span class="tag-seq">編號 #${escapeHtml(g.community_seq)}</span>` : "";
         const titleText = formatSummaryTitle(g);
-        const addressText = g.address ? escapeHtml(g.address) : `<span style="color: var(--text-muted); font-weight: 400;">未填寫</span>`;
+        const addressText = g.address
+          ? escapeHtml(g.address)
+          : `<span style="color: var(--text-muted); font-weight: 400;">未填寫</span>`;
         const unsentTag =
           g.unsent_invoice_count > 0
             ? `<span class="tag-unsent">未開發票 ${g.unsent_invoice_count}</span>`
             : `<span class="tag-done">已開立完畢</span>`;
+
+        const indexCellHtml =
+          planFilter === "community"
+            ? g.community_seq !== null && g.community_seq !== undefined
+              ? `<span class="tag-seq">${g.community_seq}</span>`
+              : `<span class="summary-sub">未配號</span>`
+            : `<span class="row-index-num">${g.user_id}</span>`;
+
+        const seqSubHtml =
+          planFilter !== "community" && g.community_seq !== null && g.community_seq !== undefined
+            ? `<span class="tag-seq" style="margin-top:4px;">社群編號 #${escapeHtml(g.community_seq)}</span>`
+            : "";
 
         const paymentsHtml = g.payments
           .map((p) => {
@@ -842,71 +954,81 @@
             `;
           })
           .join("");
-          
+
         return `
-          <div class="expand-card ${isOpen ? "is-open" : ""}" data-user-id="${g.user_id}">
-            <button type="button" class="expand-summary-btn" aria-expanded="${isOpen ? "true" : "false"}">
-              <div class="summary-cell">
-                <span class="summary-label">使用者名稱</span>
+          <tbody class="history-group-body ${isOpen ? "is-open" : ""}" data-user-id="${g.user_id}">
+            <tr class="expand-row" role="button" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
+              <td class="col-index">${indexCellHtml}</td>
+              <td class="col-user">
                 <span class="summary-value-hero">${escapeHtml(g.username)}</span>
                 <span class="summary-sub">${escapeHtml(g.email)}</span>
-              </div>
-              <div class="summary-cell">
-                <span class="summary-label">購買方案</span>
+              </td>
+              <td class="col-plan">
                 <span class="summary-value-hero">${escapeHtml(planText)}</span>
-                ${seqTag}
-              </div>
-              <div class="summary-cell">
-                <span class="summary-label">抬頭</span>
+                ${seqSubHtml}
+              </td>
+              <td class="col-title">
                 <span class="summary-value-strong">${escapeHtml(titleText)}</span>
-              </div>
-              <div class="summary-cell">
-                <span class="summary-label">地址</span>
-                <span class="summary-value-strong" style="white-space: normal; word-break: break-word;">${addressText}</span>
-              </div>
-              <div class="expand-toggle-meta">
-                ${unsentTag}
-                <span class="count-text">共 ${g.payment_count} 筆</span>
-                <svg class="chevron-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </div>
-            </button>
-            <div class="expand-panel">
-              <div class="payments-stack">${paymentsHtml}</div>
-            </div>
-          </div>
+              </td>
+              <td class="col-address">
+                <span class="summary-value-strong">${addressText}</span>
+              </td>
+              <td class="col-meta">
+                <div class="meta-inline">
+                  ${unsentTag}
+                  <span class="count-text">共 ${g.payment_count} 筆</span>
+                  <svg class="chevron-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </div>
+              </td>
+            </tr>
+            <tr class="expand-detail-row">
+              <td colspan="6">
+                <div class="payments-stack">${paymentsHtml}</div>
+              </td>
+            </tr>
+          </tbody>
         `;
       })
       .join("");
 
-    container.querySelectorAll(".expand-summary-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const card = btn.closest(".expand-card");
-        if (!card) return;
-        const uid = String(card.dataset.userId || "");
-        const willOpen = !card.classList.contains("is-open");
-        card.classList.toggle("is-open", willOpen);
-        btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    emptyBody.insertAdjacentHTML("beforebegin", tbodiesHtml);
+
+    table.querySelectorAll("tbody.history-group-body tr.expand-row").forEach((row) => {
+      const toggleRow = () => {
+        const tbody = row.closest("tbody.history-group-body");
+        if (!tbody) return;
+        const uid = String(tbody.dataset.userId || "");
+        const willOpen = !tbody.classList.contains("is-open");
+        tbody.classList.toggle("is-open", willOpen);
+        row.setAttribute("aria-expanded", willOpen ? "true" : "false");
         if (willOpen) expandedUserIds.add(uid);
         else expandedUserIds.delete(uid);
+      };
+      row.addEventListener("click", toggleRow);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleRow();
+        }
       });
     });
 
-    container.querySelectorAll(".js-invoice-sent-cb").forEach((cb) => {
+    table.querySelectorAll(".js-invoice-sent-cb").forEach((cb) => {
       cb.addEventListener("change", () => {
         const pid = cb.dataset.paymentId;
-        const inputEl = container.querySelector(`.js-invoice-num[data-payment-id="${pid}"]`);
+        const inputEl = table.querySelector(`.js-invoice-num[data-payment-id="${pid}"]`);
         toggleInvoiceSent(pid, cb, inputEl);
       });
     });
 
-    container.querySelectorAll(".js-invoice-num").forEach((inputEl) => {
+    table.querySelectorAll(".js-invoice-num").forEach((inputEl) => {
       inputEl.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
           const pid = inputEl.dataset.paymentId;
-          const cb = container.querySelector(`.js-invoice-sent-cb[data-payment-id="${pid}"]`);
+          const cb = table.querySelector(`.js-invoice-sent-cb[data-payment-id="${pid}"]`);
           if (cb) toggleInvoiceSent(pid, cb, inputEl);
         }
       });
@@ -919,9 +1041,11 @@
 
     const params = new URLSearchParams({
       page: String(currentPage),
-      page_size: "15",
+      page_size: String(PAGE_SIZE),
       invoice_sent: invoiceSentFilter,
       plan: planFilter,
+      sort_by: sortBy,
+      sort_dir: sortDir,
       status: "COMPLETED",
     });
     if (q) params.set("q", q);
@@ -941,8 +1065,11 @@
 
       totalPages = Math.max(1, Number(data.total_pages || 1));
       currentPage = Number(data.page || 1);
-      currentGroups = Array.isArray(data.results) ? data.results : [];
+      if (data.sort_by) sortBy = data.sort_by;
+      if (data.sort_dir) sortDir = data.sort_dir;
+      syncSortHeaderUI();
 
+      currentGroups = Array.isArray(data.results) ? data.results : [];
       renderGroups(currentGroups);
 
       if (summary) {
@@ -966,6 +1093,15 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initDropdowns();
+    syncSortHeaderUI();
+
+    document.getElementById("sort-index-btn")?.addEventListener("click", () => {
+      sortBy = planFilter === "community" ? "community_seq" : "index";
+      sortDir = sortDir === "asc" ? "desc" : "asc";
+      syncSortHeaderUI();
+      fetchPurchaseHistory(1);
+    });
+
     document.getElementById("history-search-btn")?.addEventListener("click", () => fetchPurchaseHistory(1));
     document.getElementById("history-search-input")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
@@ -979,6 +1115,7 @@
     document.getElementById("history-next-btn")?.addEventListener("click", () => {
       if (currentPage < totalPages) fetchPurchaseHistory(currentPage + 1);
     });
+
     fetchPurchaseHistory(1);
   });
 </script>

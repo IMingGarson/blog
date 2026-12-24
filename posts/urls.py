@@ -17,6 +17,7 @@ from .views import (
     InternalPurchaseHistoryView,
     InternalPurchaseHistoryAPIView,
     InternalPaymentInvoiceSentAPIView,
+    InternalUpdateUserSubscriptionAPIView,
 )
 
 
@@ -39,6 +40,11 @@ urlpatterns = [
     # ------------------------------------------
     # Internal API
     # ------------------------------------------
+    path(
+        "api/internal/users/<int:pk>/subscription",
+        InternalUpdateUserSubscriptionAPIView.as_view(),
+        name="user_subscription_update",
+    ),
     # 使用者操作
     path(
         "api/internal/users/<int:pk>/<str:action>",
